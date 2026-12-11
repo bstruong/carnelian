@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Daily driver: Puma serves the app and runs Solid Queue in-process
+# (SOLID_QUEUE_IN_PUMA=1). UI Sync all / per-account sync enqueue
+# SyncAndTriageAccountJob / BatchSyncAndTriageJob onto that worker.
+#
+# Split mode (optional): SOLID_QUEUE_IN_PUMA=0 bin/rails server
+# in one terminal and `bin/jobs` in another — see Procfile.dev.
+export SOLID_QUEUE_IN_PUMA="${SOLID_QUEUE_IN_PUMA:-1}"
+exec ./bin/rails server "$@"

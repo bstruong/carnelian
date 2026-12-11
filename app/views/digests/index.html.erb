@@ -1,0 +1,48 @@
+<% content_for :title, "Today · Carnelian" %>
+<header class="command-header">
+  <div>
+    <p class="eyebrow"><%= Date.current.strftime("%A, %B %-d") %></p>
+    <h1 class="command-title">Today</h1>
+    <p class="command-subtitle">The useful parts of your inbox, without the noise.</p>
+  </div>
+  <% if @accounts.any? %>
+    <%= form_with url: digests_path, method: :post, local: true, class: "inline-form" do %>
+      <select name="email_account_id" class="input" aria-label="Account">
+        <% @accounts.each do |account| %>
+          <option value="<%= account.id %>"><%= account.name %></option>
+        <% end %>
+      </select>
+      <button type="submit" class="btn btn-secondary"><%= icon(:refresh) %><span>Save briefing</span></button>
+    <% end %>
+  <% end %>
+</header>
+
+<% populated = @sections.any? { |_name, records| records.any? } %>
+<% if populated %>
+  <div class="today-sections">
+    <%= render "section", title: "Needs your attention", eyebrow: "Actions", records: @sections[:actions], icon_name: :list_checks %>
+    <%= render "section", title: "On the way", eyebrow: "Shipping", records: @sections[:shipping], icon_name: :truck %>
+    <%= render "section", title: "Money trail", eyebrow: "Receipts", records: @sections[:receipts], icon_name: :receipt %>
+    <%= render "section", title: "Open roles", eyebrow: "Applications", records: @sections[:applications], icon_name: :briefcase %>
+    <%= render "section", title: "Worth a glance", eyebrow: "Briefing", records: @sections[:briefings], icon_name: :newspaper %>
+  </div>
+<% else %>
+  <div class="calm-state calm-state-large">
+    <span class="calm-icon"><%= icon(:circle_check, size: 28) %></span>
+    <div><h2>You’re clear for today</h2><p>No actions, deliveries, receipts, or worthwhile updates need a glance.</p></div>
+  </div>
+<% end %>
+
+<% if @digests.any? %>
+  <details class="briefing-history">
+    <summary>Saved briefings</summary>
+    <div class="compact-stack">
+      <% @digests.each do |digest| %>
+        <%= link_to digest_path(digest), class: "compact-row" do %>
+          <span><%= digest.email_account.name %> · <%= pluralize(digest.item_count, "item") %></span>
+          <time><%= short_time_ago(digest.generated_at) %></time>
+        <% end %>
+      <% end %>
+    </div>
+  </details>
+<% end %>

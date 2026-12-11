@@ -1,0 +1,92 @@
+# Carnelian web + Solid Queue in Puma. replicas: 1 ONLY (SQLite + PVC).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: carnelian
+  namespace: carnelian
+  labels:
+    app.kubernetes.io/name: carnelian
+    app.kubernetes.io/component: web
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: carnelian
+      app.kubernetes.io/component: web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: carnelian
+        app.kubernetes.io/component: web
+    spec:
+      securityContext:
+        fsGroup: 1000
+      # Serialize schema work before the web process binds the SQLite PVC.
+      # Optional one-shot Job (migrate-job.yaml) remains for offline ops; not in default kustomize.
+      initContainers:
+        - name: db-prepare
+          image: registry.local/carnelian:latest
+          imagePullPolicy: IfNotPresent
+          command: ["./bin/rails", "db:prepare"]
+          envFrom:
+            - configMapRef:
+                name: carnelian-app
+            - secretRef:
+                name: carnelian-app
+          volumeMounts:
+            - name: storage
+              mountPath: /rails/storage
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+      containers:
+        - name: web
+          # Replace with your homelab registry image tag.
+          image: registry.local/carnelian:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: carnelian-app
+            - secretRef:
+                name: carnelian-app
+          volumeMounts:
+            - name: storage
+              mountPath: /rails/storage
+          readinessProbe:
+            httpGet:
+              path: /up
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              # Plan lock: /mcp/health is unauthenticated liveness (no secrets, no DB write).
+              path: /mcp/health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 1536Mi
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+      volumes:
+        - name: storage
+          persistentVolumeClaim:
+            claimName: carnelian-storage

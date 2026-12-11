@@ -1,0 +1,128 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class TriageServiceTest < ActiveSupport::TestCase
+  setup do
+    Carnelian::Gmail::Factory.reset_mock!
+    Carnelian::Inference::Factory.reset_mock!
+    Carnelian::Notifications::NtfyService.sent_notifications = []
+
+    @account = EmailAccount.create!(
+      name: "Triage Engine Test",
+      email: "triage_svc@example.com"
+    )
+
+    @sync = Carnelian::SyncService.new(@account)
+    @sync.sync!(limit: 10)
+  end
+
+  test "triages P1 infrastructure outage into pending Focus queue without calling LLM sync" do
+    msg = @account.email_messages.find_by(remote_id: "msg-p1-homelab-001")
+    assert_not_nil msg
+
+    record = Carnelian::TriageService.new(msg).triage!
+
+    assert_equal "ops", record.category
+    assert_equal "P1", record.urgency
+    assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
+    assert_equal "focus", record.destination
+    assert_equal "deterministic", record.model_id
+    assert_includes record.suggested_labels_data, "Ops"
+    assert record.rank_score >= 90
+
+    notifications = Carnelian::Notifications::NtfyService.sent_notifications
+    assert_equal 1, notifications.size
+  end
+
+  test "triages phishing threat into Suspect pending approval" do
+    msg = @account.email_messages.find_by(remote_id: "msg-phishing-sec-002")
+    assert_not_nil msg
+
+    record = Carnelian::TriageService.new(msg).triage!
+
+    assert_equal "security", record.category
+    assert_equal TriageRecord::STATUS_PENDING_APPROVAL, record.status
+    assert_equal "suspect", record.destination
+    assert_includes record.suggested_labels_data, "Suspect"
+  end
+
+  test "archives completed receipts into the Receipts collection" do
+    msg = @account.email_messages.find_by(remote_id: "msg-invoice-fin-003")
+    assert_not_nil msg
+
+    record = Carnelian::TriageService.new(msg).triage!
+
+    assert_equal "receipt", record.category
+    assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
+    assert_equal "hold", record.destination
+    assert_includes record.applied_labels_data, "Receipts"
+    assert record.left_inbox
+  end
+
+  test "suppresses promotional mail even when it has list headers" do
+    msg = @account.email_messages.find_by(remote_id: "msg-newsletter-promo-005")
+    assert_not_nil msg
+
+    record = Carnelian::TriageService.new(msg).triage!
+
+    assert_equal "promotion", record.category
+    assert_equal "P4", record.urgency
+    assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
+    assert_equal "mute", record.destination
+    assert record.left_inbox
+    assert_includes record.applied_labels_data, "Ignore"
+
+    applied_log = @account.client.applied_labels_log
+    assert applied_log.any? { |l|
+      l[:remote_id] == "msg-newsletter-promo-005" &&
+        l[:remove_labels].include?("INBOX")
+    }
+  end
+
+  test "sender training rule bypasses heuristics and routes immediately" do
+    SenderRule.upsert_for!(@account, sender: "deals-promo@backlinks-booster.biz", destination: "hold")
+    msg = @account.email_messages.find_by(remote_id: "msg-newsletter-promo-005")
+
+    record = Carnelian::TriageService.new(msg).triage!
+
+    assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
+    assert_equal "hold", record.destination
+    assert_equal "deterministic", record.model_id
+    assert record.left_inbox
+    assert_includes record.applied_labels_data, "Hold"
+  end
+
+  test "skips ntfy when notify_on_p1 is disabled" do
+    @account.settings_data = @account.settings_data.merge("notify_on_p1" => false)
+    @account.save!
+    msg = @account.email_messages.find_by(remote_id: "msg-p1-homelab-001")
+
+    Carnelian::TriageService.new(msg).triage!
+
+    assert_empty Carnelian::Notifications::NtfyService.sent_notifications
+  end
+
+  test "auto-routes Suspect when setting enabled" do
+    @account.settings_data = @account.settings_data.merge("auto_quarantine_phishing" => true)
+    @account.save!
+    msg = @account.email_messages.find_by(remote_id: "msg-phishing-sec-002")
+
+    record = Carnelian::TriageService.new(msg).triage!
+
+    assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
+    assert_equal "suspect", record.destination
+    assert record.left_inbox
+    assert_includes record.applied_labels_data, "Suspect"
+  end
+
+  test "records sender stats on triage" do
+    msg = @account.email_messages.find_by(remote_id: "msg-invoice-fin-003")
+    Carnelian::TriageService.new(msg).triage!
+
+    stat = @account.sender_stats.find_by(address: "billing@acmecorp.io")
+    assert_not_nil stat
+    assert_operator stat.seen_count, :>=, 1
+    assert_equal 0, stat.focus_count
+  end
+end

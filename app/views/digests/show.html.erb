@@ -1,0 +1,78 @@
+<% content_for :title, "Digest · #{@digest.email_account.name} · Carnelian" %>
+
+<%= link_to digests_path, class: "back-link" do %>
+  <%= icon(:arrow_left, size: 14) %> All digests
+<% end %>
+
+<header class="page-header">
+  <div class="page-heading">
+    <%= account_avatar(@digest.email_account, size: :lg) %>
+    <div class="page-heading-text">
+      <h1 class="page-title"><%= @digest.email_account.name %> digest</h1>
+      <p class="page-sub">
+        <%= pluralize(@digest.item_count, "deferred message") %>
+        <span class="dot-sep">·</span>
+        Generated <%= short_time_ago(@digest.generated_at) %>
+      </p>
+    </div>
+  </div>
+</header>
+
+<% if @messages.any? %>
+  <%= form_with url: bulk_digest_path(@digest), method: :post, local: true, class: "digest-bulk" do %>
+    <div class="digest-bulk-bar">
+      <select name="bulk_action" class="input">
+        <option value="mark_read">Mark read</option>
+        <option value="restore">Restore to Inbox</option>
+        <option value="train_inbox">Focus + train sender</option>
+        <option value="quarantine">Suspect + train</option>
+      </select>
+      <button type="submit" class="btn btn-secondary"><%= icon(:check) %><span>Apply to selected</span></button>
+    </div>
+
+    <section class="list-group digest-list">
+      <% @messages.each do |message| %>
+        <% record = message.triage_record %>
+        <div class="record-row digest-item" id="<%= dom_id(message) %>">
+          <label class="digest-check">
+            <input type="checkbox" name="email_message_ids[]" value="<%= message.id %>">
+          </label>
+          <div class="record-main">
+            <span class="record-subject"><%= message.subject.presence || "(no subject)" %></span>
+            <span class="record-meta">
+              <%= sender_name(message.sender) %>
+              <% if record&.destination.present? %>
+                <span class="dot-sep">·</span>
+                <span class="label-pill"><%= record.destination %></span>
+              <% end %>
+              <% if message.received_at %>
+                <span class="dot-sep">·</span>
+                <%= short_time_ago(message.received_at) %>
+              <% end %>
+            </span>
+            <% if record&.summary.present? %>
+              <p class="card-summary compact"><%= record.summary %></p>
+            <% end %>
+          </div>
+          <div class="digest-item-actions">
+            <%= button_to mark_read_digest_path(@digest), method: :post, params: { email_message_id: message.id }, class: "btn btn-ghost btn-sm", form_class: "action-form" do %>
+              Read
+            <% end %>
+            <%= button_to restore_digest_path(@digest), method: :post, params: { email_message_id: message.id, train: true }, class: "btn btn-secondary btn-sm", form_class: "action-form" do %>
+              Inbox
+            <% end %>
+            <%= button_to quarantine_digest_path(@digest), method: :post, params: { email_message_id: message.id }, class: "btn btn-ghost btn-ghost-danger btn-sm", form_class: "action-form" do %>
+              Suspect
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+    </section>
+  <% end %>
+<% else %>
+  <div class="empty-state">
+    <span class="empty-icon"><%= icon(:circle_check, size: 28) %></span>
+    <h2 class="empty-title">Nothing deferred</h2>
+    <p class="empty-text">This digest has no remaining Hold / Briefing items.</p>
+  </div>
+<% end %>

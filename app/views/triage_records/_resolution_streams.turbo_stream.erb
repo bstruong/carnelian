@@ -1,0 +1,5 @@
+<%= turbo_stream.remove dom_id(record) %>
+
+<%= turbo_stream.replace "sidebar-nav" do %>
+  <%= render "layouts/sidebar_nav", current_account: (view_all ? nil : record.email_account) %>
+<% end %>

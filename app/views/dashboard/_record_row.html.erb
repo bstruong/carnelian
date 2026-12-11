@@ -1,0 +1,32 @@
+<% view_all = local_assigns.fetch(:view_all, false) %>
+<% show_reopen = local_assigns.fetch(:show_reopen, false) %>
+<% message = record.email_message %>
+<% labels = record.applied_labels_data.presence || record.suggested_labels_data %>
+
+<div class="record-row" id="<%= dom_id(record) %>">
+  <%= sender_avatar(message.sender) %>
+  <div class="record-main">
+    <div class="record-top">
+      <span class="record-sender"><%= sender_name(message.sender) %></span>
+      <% if view_all %>
+        <span class="account-chip" title="<%= record.email_account.email %>">
+          <%= account_avatar(record.email_account, size: :xs) %><%= record.email_account.name %>
+        </span>
+      <% end %>
+    </div>
+    <div class="record-subject"><%= message.subject.presence || "(no subject)" %></div>
+    <div class="record-labels">
+      <% labels.each do |lbl| %>
+        <span class="label-pill label-pill-sm"><%= icon(:tag, size: 11) %><%= lbl %></span>
+      <% end %>
+    </div>
+  </div>
+  <div class="record-meta">
+    <%= urgency_badge(record.urgency) %>
+    <%= status_chip(record.status) unless record.status == TriageRecord::STATUS_AUTO_LABELED %>
+    <span class="record-time"><%= short_time_ago(record.reviewed_at || message.received_at || record.created_at) %></span>
+    <% if show_reopen %>
+      <%= button_to "Reopen", reopen_triage_record_path(record), method: :post, class: "btn btn-ghost btn-sm" %>
+    <% end %>
+  </div>
+</div>

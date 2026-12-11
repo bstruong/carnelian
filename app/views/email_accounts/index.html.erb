@@ -1,0 +1,147 @@
+<% content_for :title, "Accounts · Carnelian" %>
+
+<header class="page-header">
+  <div class="page-heading">
+    <span class="avatar avatar-lg avatar-all"><%= icon(:users, size: 20) %></span>
+    <div class="page-heading-text">
+      <h1 class="page-title">Accounts</h1>
+      <p class="page-sub"><%= pluralize(@accounts.size, "connected inbox") %></p>
+    </div>
+  </div>
+  <div class="page-actions">
+    <%= button_to sync_all_email_accounts_path, method: :post, class: "btn btn-secondary btn-sync", form_class: "sync-form" do %>
+      <%= icon(:refresh) %><span>Sync all</span>
+    <% end %>
+  </div>
+</header>
+
+<% if @accounts.any? %>
+  <section class="panel backfill-panel">
+    <div class="panel-head">
+      <h2 class="panel-title">Range backfill</h2>
+      <p class="panel-sub">Pull older Gmail into Opportunities by date. Incremental Sync stays as-is.</p>
+    </div>
+    <%= form_with url: backfill_email_accounts_path, method: :post, local: true, class: "backfill-form" do %>
+      <div class="backfill-fields">
+        <label class="backfill-field">
+          <span>Account</span>
+          <select name="email_account_id" class="input">
+            <option value="all">All active accounts</option>
+            <% @accounts.select(&:active).each do |account| %>
+              <option value="<%= account.id %>"><%= account.name %> · <%= account.email %></option>
+            <% end %>
+          </select>
+        </label>
+        <label class="backfill-field">
+          <span>Start date</span>
+          <input type="date" name="start_on" class="input" required value="<%= 90.days.ago.to_date %>">
+        </label>
+        <label class="backfill-field">
+          <span>End date <em>(optional)</em></span>
+          <input type="date" name="end_on" class="input">
+        </label>
+        <div class="backfill-actions">
+          <button type="submit" class="btn btn-primary">
+            <%= icon(:history) %><span>Start backfill</span>
+          </button>
+        </div>
+      </div>
+    <% end %>
+
+    <% if @recent_backfills.any? %>
+      <div class="backfill-history">
+        <h3 class="backfill-history-title">Recent runs</h3>
+        <ul class="backfill-list">
+          <% @recent_backfills.each do |backfill| %>
+            <li class="backfill-item">
+              <div class="backfill-item-main">
+                <span class="status-chip <%= backfill_status_chip_class(backfill) %>">
+                  <span class="status-dot"></span><%= backfill.status.humanize %>
+                </span>
+                <strong><%= backfill.email_account.email %></strong>
+                <span class="backfill-range">
+                  <%= backfill.start_on %>
+                  <% if backfill.end_on.present? %>→ <%= backfill.end_on %><% else %>→ open<% end %>
+                </span>
+              </div>
+              <p class="backfill-item-counts"><%= backfill.summary_line %></p>
+              <% if backfill.last_error.present? %>
+                <p class="account-sync-error" title="<%= backfill.last_error %>"><%= truncate(backfill.last_error, length: 140) %></p>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+  </section>
+
+  <div class="account-grid">
+    <% @accounts.each do |account| %>
+      <% pending = nav_pending_counts.fetch(account.id, 0) %>
+      <article class="panel account-card">
+        <div class="account-card-head">
+          <%= account_avatar(account, size: :lg) %>
+          <div class="account-card-id">
+            <h2 class="account-card-name"><%= account.name %></h2>
+            <p class="account-card-email"><%= account.email %></p>
+          </div>
+          <span class="status-chip <%= account.active ? 'status-active' : 'status-paused' %>">
+            <span class="status-dot"></span><%= account.active ? "Active" : "Paused" %>
+          </span>
+        </div>
+
+        <dl class="stat-row">
+          <div>
+            <dt>Needs review</dt>
+            <dd class="<%= 'text-attention' if pending.positive? %>"><%= pending %></dd>
+          </div>
+          <div>
+            <dt>Messages</dt>
+            <dd><%= @message_counts.fetch(account.id, 0) %></dd>
+          </div>
+          <div>
+            <dt>Last sync</dt>
+            <dd><%= short_time_ago(account.last_synced_at) %></dd>
+          </div>
+          <div>
+            <dt>Sync status</dt>
+            <dd>
+              <span class="status-chip <%= account_sync_status_chip_class(account) %>" title="<%= account.last_sync_error %>">
+                <span class="status-dot"></span><%= account_sync_status_label(account) %>
+              </span>
+            </dd>
+          </div>
+        </dl>
+        <% if account.last_sync_status == EmailAccount::SYNC_STATUS_ERROR && account.last_sync_error.present? %>
+          <p class="account-sync-error" title="<%= account.last_sync_error %>"><%= truncate(account.last_sync_error, length: 140) %></p>
+        <% end %>
+
+        <div class="account-card-meta">
+          <span><%= icon(:mail, size: 12) %> <%= (account.provider.presence || "gmail").titleize %></span>
+          <span><%= icon(:sparkles, size: 12) %> <%= account.settings_data["model_preset"] %></span>
+          <span><%= icon(:tag, size: 12) %> <%= pluralize(account.allowed_labels.size, "label") %></span>
+        </div>
+
+        <div class="account-card-actions">
+          <% if account.active %>
+            <%= link_to root_path(account_id: account.id), class: "btn btn-primary" do %>
+              <%= icon(:inbox) %><span>Open inbox</span>
+            <% end %>
+          <% end %>
+          <%= link_to email_account_path(account), class: "btn btn-secondary" do %>
+            <%= icon(:settings) %><span>Settings</span>
+          <% end %>
+          <%= button_to sync_email_account_path(account), method: :post, class: "btn btn-ghost", form_class: "sync-form", title: "Sync now" do %>
+            <%= icon(:refresh) %><span class="sr-only">Sync now</span>
+          <% end %>
+        </div>
+      </article>
+    <% end %>
+  </div>
+<% else %>
+  <div class="empty-state">
+    <span class="empty-icon"><%= icon(:mail, size: 24) %></span>
+    <h2 class="empty-title">No accounts yet</h2>
+    <p class="empty-text">Run <code>bin/rails db:seed</code> to connect your first inbox.</p>
+  </div>
+<% end %>

@@ -1,0 +1,74 @@
+<% selected_account = @current_account || @account %>
+<% status = inference_status %>
+<% filter = selected_account ? { account_id: selected_account.id } : {} %>
+
+<aside class="sidebar">
+  <div class="sidebar-top">
+    <%= link_to root_path, class: "brand-title" do %>
+      <span class="brand-mark"><%= icon(:gem, size: 16) %></span>
+      <span>Carnelian</span>
+    <% end %>
+
+    <%= link_to email_accounts_path, class: "icon-btn sidebar-mobile-only", title: "Manage accounts", aria: { label: "Manage accounts" } do %>
+      <%= icon(:users, size: 18) %>
+    <% end %>
+  </div>
+
+  <div class="sidebar-label">Command center</div>
+  <nav class="nav-list primary-nav" aria-label="Command center">
+    <%= link_to root_path(filter), class: "nav-item #{'active' if controller_name == 'dashboard'}" do %>
+      <%= icon(:home) %><span class="nav-text">Home</span>
+    <% end %>
+    <%= link_to opportunities_path, class: "nav-item #{'active' if controller_name == 'opportunities'}" do %>
+      <%= icon(:briefcase) %><span class="nav-text">Opportunities</span>
+    <% end %>
+    <%= link_to today_path(filter), class: "nav-item #{'active' if controller_name == 'digests'}" do %>
+      <%= icon(:sun) %><span class="nav-text">Today</span>
+    <% end %>
+    <%= link_to processing_queue_path(filter), class: "nav-item #{'active' if controller_name == 'processing_queue'}" do %>
+      <%= icon(:tray) %><span class="nav-text">Process</span>
+      <% if nav_process_count.positive? %><span class="nav-badge"><%= nav_process_count %></span><% end %>
+    <% end %>
+  </nav>
+
+  <div class="sidebar-label">Collections</div>
+  <nav class="nav-list" aria-label="Collections">
+    <%= link_to collection_path("briefing", filter), class: "nav-item #{'active' if controller_name == 'collections' && params[:id] == 'briefing'}" do %>
+      <%= icon(:newspaper) %><span class="nav-text">Briefing</span>
+    <% end %>
+    <%= link_to collection_path("receipts", filter), class: "nav-item #{'active' if controller_name == 'collections' && params[:id] == 'receipts'}" do %>
+      <%= icon(:receipt) %><span class="nav-text">Receipts</span>
+    <% end %>
+    <%= link_to collection_path("shipping", filter), class: "nav-item #{'active' if controller_name == 'collections' && params[:id] == 'shipping'}" do %>
+      <%= icon(:truck) %><span class="nav-text">Shipping</span>
+    <% end %>
+    <%= link_to collection_path("applications", filter), class: "nav-item #{'active' if controller_name == 'collections' && params[:id] == 'applications'}" do %>
+      <%= icon(:briefcase) %><span class="nav-text">Applications</span>
+    <% end %>
+  </nav>
+
+  <div class="sidebar-label">Accounts</div>
+  <%= render "layouts/sidebar_nav", current_account: selected_account, all_active: selected_account.nil? %>
+
+  <nav class="nav-list sidebar-secondary" aria-label="Settings">
+    <%= link_to sender_rules_path, class: "nav-item #{'active' if controller_name == 'sender_rules'}" do %>
+      <%= icon(:list_checks) %><span class="nav-text">Trainings</span>
+    <% end %>
+    <%= link_to "/jobs", class: "nav-item", data: { turbo: false }, title: "Solid Queue Mission Control" do %>
+      <%= icon(:activity) %><span class="nav-text">Jobs</span>
+    <% end %>
+  </nav>
+
+  <div class="sidebar-footer">
+    <%= link_to email_accounts_path, class: "nav-item #{'active' if controller_name == 'email_accounts' && action_name == 'index'}" do %>
+      <%= icon(:users) %>
+      <span class="nav-text">Manage accounts</span>
+    <% end %>
+
+    <div class="engine-status engine-<%= status[:state] %>" title="Inference endpoint">
+      <span class="status-dot"></span>
+      <span class="engine-label"><%= status[:label] %></span>
+      <span class="engine-detail"><%= status[:detail] %></span>
+    </div>
+  </div>
+</aside>

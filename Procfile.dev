@@ -1,0 +1,4 @@
+# Optional split mode: foreman/overmind start -f Procfile.dev
+# Default bin/dev embeds Solid Queue in Puma instead (SOLID_QUEUE_IN_PUMA=1).
+web: SOLID_QUEUE_IN_PUMA=0 bin/rails server
+jobs: bin/jobs

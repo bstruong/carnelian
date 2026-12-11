@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: carnelian
+resources:
+  - namespace.yaml
+  - pvc.yaml
+  - configmap.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+# Secret MUST exist before apply -k (Deployment initContainer + web use secretRef).
+# Create out-of-band (do not commit):
+#   kubectl apply -f deploy/k8s/namespace.yaml   # once, if needed for Secret ns
+#   kubectl -n carnelian apply -f secret.yaml
+# Optional offline migrate Job (not in this set — Deployment uses initContainer):
+#   kubectl apply -f deploy/k8s/migrate-job.yaml
+images:
+  - name: registry.local/carnelian
+    newName: registry.local/carnelian
+    newTag: latest

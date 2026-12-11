@@ -1,0 +1,9 @@
+#!/usr/bin/env ruby
+require "rubygems"
+require "bundler/setup"
+
+# Do not pass --ensure-latest: Brakeman 8.1.1 crashes when Gem.latest_spec_for
+# returns nil (presidentbeef/brakeman#2063), which CI environments hit often.
+# Version is pinned via Gemfile.lock / bundle install.
+
+load Gem.bin_path("brakeman", "brakeman")

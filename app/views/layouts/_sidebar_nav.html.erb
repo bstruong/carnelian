@@ -1,0 +1,27 @@
+<%# Replaced via Turbo Stream after triage actions so badges stay accurate. %>
+<% all_active = local_assigns.fetch(:all_active, current_account.nil?) %>
+
+<nav id="sidebar-nav" class="nav-list" aria-label="Inboxes">
+  <%= link_to root_path, class: "nav-item #{'active' if all_active}", aria: { current: (all_active ? "page" : nil) } do %>
+    <span class="avatar avatar-md avatar-all"><%= icon(:layers, size: 14) %></span>
+    <span class="nav-text">All inboxes</span>
+    <% if nav_pending_total.positive? %>
+      <span class="nav-badge"><%= nav_pending_total %></span>
+    <% end %>
+  <% end %>
+
+  <% nav_accounts.each do |account| %>
+    <% active = current_account&.id == account.id %>
+    <% pending = nav_pending_counts.fetch(account.id, 0) %>
+    <%= link_to root_path(account_id: account.id), class: "nav-item account-pill #{'active' if active}", aria: { current: (active ? "page" : nil) }, title: account.email do %>
+      <%= account_avatar(account) %>
+      <span class="nav-text">
+        <span class="nav-name"><%= account.name %></span>
+        <span class="nav-sub"><%= account.email %></span>
+      </span>
+      <% if pending.positive? %>
+        <span class="nav-badge pill-badge"><%= pending %></span>
+      <% end %>
+    <% end %>
+  <% end %>
+</nav>

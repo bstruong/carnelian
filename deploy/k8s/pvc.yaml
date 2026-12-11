@@ -1,0 +1,17 @@
+# SQLite persistence (primary + queue + cache + cable + Analyze). RWO; replicas must stay 1.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: carnelian-storage
+  namespace: carnelian
+  labels:
+    app.kubernetes.io/name: carnelian
+    app.kubernetes.io/component: storage
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi
+  # Uncomment / set to your homelab storage class if not the cluster default:
+  # storageClassName: local-path

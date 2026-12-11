@@ -1,0 +1,79 @@
+<% content_for :title, "Process · Carnelian" %>
+<% view_all = @current_account.nil? %>
+
+<header class="command-header">
+  <div>
+    <p class="eyebrow">Inbox zero</p>
+    <h1 class="command-title">Process</h1>
+    <p class="command-subtitle">Make one decision, teach Carnelian, move on.</p>
+  </div>
+  <div class="queue-progress">
+    <strong><%= @remaining_count %></strong>
+    <span>remaining</span>
+  </div>
+</header>
+
+<% if @records.any? %>
+  <div class="process-stack">
+    <% @records.each do |record| %>
+      <% message = record.email_message %>
+      <article class="process-card" id="<%= dom_id(record) %>">
+        <div class="process-context">
+          <div class="process-sender">
+            <%= sender_avatar(message.sender) %>
+            <div>
+              <strong><%= sender_name(message.sender) %></strong>
+              <span><%= message.sender %> · <%= short_time_ago(message.received_at) %></span>
+            </div>
+          </div>
+          <h2><%= link_to message.subject, email_message_path(message) %></h2>
+          <p><%= record.summary.presence || record.reasons_data.first %></p>
+          <div class="reason-chips">
+            <% record.reasons_data.first(3).each do |reason| %><span><%= reason %></span><% end %>
+          </div>
+        </div>
+        <div class="decision-grid" aria-label="Classify message">
+          <%= button_to route_triage_record_path(record), method: :post,
+                params: { destination: "focus", category: "important", action_required: true, train: true },
+                class: "decision-btn decision-focus" do %>
+            <strong>Focus</strong><span>Important or actionable</span>
+          <% end %>
+          <%= button_to route_triage_record_path(record), method: :post,
+                params: { destination: "briefing", category: "newsletter", train: true },
+                class: "decision-btn" do %>
+            <strong>Briefing</strong><span>Worth scanning later</span>
+          <% end %>
+          <%= button_to route_triage_record_path(record), method: :post,
+                params: { destination: "hold", category: "receipt", train: false },
+                class: "decision-btn" do %>
+            <strong>Receipt</strong><span>Keep, don’t interrupt</span>
+          <% end %>
+          <%= button_to route_triage_record_path(record), method: :post,
+                params: { destination: "hold", category: "shipping", train: false },
+                class: "decision-btn" do %>
+            <strong>Shipping</strong><span>Track quietly</span>
+          <% end %>
+          <%= button_to route_triage_record_path(record), method: :post,
+                params: { destination: "suspect", category: "security", train: true },
+                class: "decision-btn decision-danger" do %>
+            <strong>Suspect</strong><span>Potential risk</span>
+          <% end %>
+          <%= button_to route_triage_record_path(record), method: :post,
+                params: { destination: "mute", category: "promotion", train: true },
+                class: "decision-btn" do %>
+            <strong>Mute</strong><span>Hide this sender</span>
+          <% end %>
+          <%= button_to dismiss_triage_record_path(record), method: :post,
+                class: "decision-btn" do %>
+            <strong>Dismiss</strong><span>Skip without training</span>
+          <% end %>
+        </div>
+      </article>
+    <% end %>
+  </div>
+<% else %>
+  <div class="calm-state calm-state-large">
+    <span class="calm-icon"><%= icon(:circle_check, size: 28) %></span>
+    <div><h2>Inbox zero</h2><p>You’ve processed every uncertain message.</p></div>
+  </div>
+<% end %>

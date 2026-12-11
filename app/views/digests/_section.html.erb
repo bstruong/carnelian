@@ -1,0 +1,26 @@
+<% if records.any? %>
+  <section class="today-section">
+    <header class="section-heading">
+      <span class="section-icon"><%= icon(icon_name) %></span>
+      <div><p class="eyebrow"><%= eyebrow %></p><h2><%= title %></h2></div>
+      <span class="section-count"><%= records.size %></span>
+    </header>
+    <div class="briefing-list">
+      <% records.each do |record| %>
+        <% message = record.email_message %>
+        <article class="briefing-row">
+          <%= link_to email_message_path(message), class: "briefing-main" do %>
+            <strong><%= message.subject.presence || "(no subject)" %></strong>
+            <span><%= sender_name(message.sender) %> · <%= plain_preview(record.summary.presence || message.snippet) %></span>
+          <% end %>
+          <time><%= short_time_ago(message.received_at) %></time>
+          <% if record.action_required? %>
+            <%= button_to done_triage_record_path(record), method: :post, class: "btn btn-ghost btn-sm" do %>
+              Done
+            <% end %>
+          <% end %>
+        </article>
+      <% end %>
+    </div>
+  </section>
+<% end %>

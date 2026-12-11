@@ -1,0 +1,47 @@
+<% content_for :title, "Confirm → Circles · Carnelian" %>
+
+<%= link_to opportunity_path(@opportunity.id), class: "back-link" do %>
+  <%= icon(:arrow_left, size: 14) %> Back to detail
+<% end %>
+
+<header class="command-header">
+  <div>
+    <p class="eyebrow">Export preview</p>
+    <h1 class="command-title">Confirm → Circles Outreach</h1>
+    <p class="command-subtitle">Push <%= @payload["contract_version"] %> · Circles owns CRM stages and reminders</p>
+  </div>
+</header>
+
+<div class="callout callout-success" role="status">
+  <%= icon(:circle_check, size: 16) %>
+  <div>
+    <strong>Ready to export</strong>
+    <p>
+      <%= @opportunity.company %> · <%= @opportunity.role %> · <%= @opportunity.from_name %> (<%= @opportunity.kind %>).
+      Idempotency key set. Circles ingest will create or dedupe Contact + Opportunity.
+    </p>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="panel-head"><h2 class="panel-title">Payload preview</h2></div>
+  <div class="panel-body payload-preview">
+    <p><code>contract_version:</code> <%= @payload["contract_version"] %></p>
+    <p><code>export_id:</code> <%= @payload["export_id"] %></p>
+    <p><code>idempotency_key:</code> <%= @payload["idempotency_key"] %></p>
+    <p><code>producer.candidate_id:</code> <%= @payload.dig("producer", "candidate_id") %></p>
+    <p><code>mailbox.email_address:</code> <%= @payload.dig("mailbox", "email_address") %></p>
+    <p><code>contact.full_name:</code> <%= @payload.dig("contact", "full_name") %></p>
+    <p><code>contact.email:</code> <%= @payload.dig("contact", "email") %></p>
+    <p><code>contact.contact_kind:</code> <%= @payload.dig("contact", "contact_kind") %></p>
+    <p><code>opportunity.company_name:</code> <%= @payload.dig("opportunity", "company_name") %></p>
+    <p><code>opportunity.role_title:</code> <%= @payload.dig("opportunity", "role_title") %></p>
+    <p><code>opportunity.stage:</code> <%= @payload.dig("opportunity", "stage") %></p>
+    <p><code>thread.provider_thread_id:</code> <%= @payload.dig("thread", "provider_thread_id") %></p>
+  </div>
+</section>
+
+<div class="page-actions opportunities-confirm-actions">
+  <%= link_to "Back", opportunity_path(@opportunity.id), class: "btn btn-secondary" %>
+  <%= button_to "Push to Circles", export_opportunity_path(@opportunity.id), method: :post, class: "btn btn-primary" %>
+</div>

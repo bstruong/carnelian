@@ -1,0 +1,9 @@
+<% if notice.present? || alert.present? %>
+  <div class="toast-region" aria-live="polite">
+    <div class="toast <%= alert.present? ? 'toast-alert' : 'toast-notice' %> flash-notice" data-controller="toast">
+      <%= icon(alert.present? ? :shield_alert : :circle_check, size: 18) %>
+      <span class="toast-text"><%= alert.presence || notice %></span>
+      <button type="button" class="toast-close" data-action="toast#dismiss" aria-label="Dismiss"><%= icon(:x, size: 14) %></button>
+    </div>
+  </div>
+<% end %>

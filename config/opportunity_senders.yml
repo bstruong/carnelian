@@ -1,0 +1,42 @@
+# Opportunity sender allow/deny lists (file-backed; not DB yet).
+# Loaded by Carnelian::OpportunitySenders for FounderLeadCandidate /
+# RecruiterLeadCandidate deterministic corrections.
+#
+# Prefs: example clinical/family deny entries — never opportunities.
+
+allow:
+  # Example recruiters — always surface as recruiter outreach.
+  emails:
+    - joe@agency.example
+    - josh@talent.example
+    - che@search.example
+    - jon@careers.example
+    - vannaro@quanta.example # example recruiting team
+    - karthik@hire.example  # example founding-backend outreach
+  # Confirmed agency / recruiting-firm domains (synthetic examples + prior).
+  domains:
+    - talent.example
+    - careers.example
+    - intuito.example
+    - techsearch.example
+    - search.example
+    - hire.example
+
+deny:
+  # Hard FPs — synthetic clinical/family mail that must never be opportunities.
+  emails:
+    - clinical@therapy.example   # synthetic clinical contact
+    - relative@family.example # synthetic family contact
+  # Display-name matches (belt-and-suspenders if the address changes).
+  names:
+    - Ada Clinical
+    - Sam Relative
+    - Relative, Sam
+  # Job-board / talent-agent alert platforms (not human recruiter outreach).
+  domains:
+    - getclera.com
+    - mail.getclera.com
+    - builtin.com
+    - mail.builtin.com
+    - hi.wellfound.com
+    - mail.wellfound.com

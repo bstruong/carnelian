@@ -1,0 +1,42 @@
+<% if @user_message.present? %>
+  <%= turbo_stream.append "analyze-chat-transcript" do %>
+    <%= render "opportunities/analyze_chat_message", role: "user", content: @user_message %>
+  <% end %>
+<% end %>
+
+<% if @error.present? %>
+  <%= turbo_stream.append "analyze-chat-transcript" do %>
+    <%= render "opportunities/analyze_chat_message", role: "assistant", content: @error, error: true %>
+  <% end %>
+<% elsif @assistant_message.present? %>
+  <%= turbo_stream.append "analyze-chat-transcript" do %>
+    <%= render "opportunities/analyze_chat_message", role: "assistant", content: @assistant_message %>
+  <% end %>
+<% end %>
+
+<%= turbo_stream.replace "analyze-chat-form" do %>
+  <%= form_with url: opportunity_analyze_chats_path(@opportunity.id),
+        method: :post,
+        class: "analyze-chat-composer",
+        data: { turbo_stream: true },
+        html: { id: "analyze-chat-form" } do |f| %>
+    <%= f.text_area :message,
+          id: "analyze-chat-input",
+          class: "analyze-chat-input",
+          rows: 2,
+          placeholder: "Ask about role, fit, or draft a reply…",
+          aria: { label: "Analyze message" },
+          required: true %>
+    <div class="analyze-chat-composer__row">
+      <span class="analyze-chat-engine muted">
+        <% status = inference_status(model: analyze_model_for(@opportunity)) %>
+        <% if status[:state] == "offline" %>
+          Inference offline · <%= status[:model] %> · mock replies
+        <% else %>
+          Local LLM · <%= status[:model] %> · <%= status[:detail] %>
+        <% end %>
+      </span>
+      <%= f.submit "Send", class: "btn btn-primary analyze-chat-send", data: { disable_with: "…" } %>
+    </div>
+  <% end %>
+<% end %>

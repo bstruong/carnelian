@@ -1,0 +1,183 @@
+# frozen_string_literal: true
+
+module Carnelian
+  module Gmail
+    class MockClient
+      attr_reader :account, :applied_labels_log
+
+      def initialize(account = nil)
+        @account = account
+        @applied_labels_log = []
+        @messages = default_fixtures
+      end
+
+      def fetch_messages(limit: 25, query: nil, page_token: nil)
+        messages, = fetch_messages_page(limit: limit, query: query, page_token: page_token)
+        messages
+      end
+
+      def fetch_messages_page(limit: 25, query: nil, page_token: nil)
+        offset = page_token.to_i
+        slice = @messages.slice(offset, limit) || []
+        next_token = (offset + slice.size) < @messages.size ? (offset + slice.size).to_s : nil
+        [ slice, next_token ]
+      end
+
+      def fetch_full_message(remote_id)
+        @messages.find { |m| m[:remote_id] == remote_id }
+      end
+
+      def fetch_history(start_history_id:, limit: 500)
+        {
+          messages: @messages.first(limit),
+          deleted_ids: [],
+          history_id: current_history_id
+        }
+      end
+
+      def current_history_id
+        @messages.sum { |message| message[:remote_id].to_s.bytes.sum }.to_s
+      end
+
+      def apply_labels(remote_id:, add_labels: [], remove_labels: [])
+        @applied_labels_log << {
+          remote_id: remote_id,
+          add_labels: Array(add_labels),
+          remove_labels: Array(remove_labels),
+          applied_at: Time.current
+        }
+
+        # Update message in-memory if present
+        msg = @messages.find { |m| m[:remote_id] == remote_id }
+        if msg
+          current = Array(msg[:remote_labels])
+          updated = (current + Array(add_labels) - Array(remove_labels)).uniq
+          msg[:remote_labels] = updated
+        end
+
+        true
+      end
+
+      def get_labels
+        [
+          "INBOX",
+          "UNREAD",
+          "Action/P1-Urgent",
+          "Action/P2-Pending",
+          "Finance/Invoices",
+          "Homelab/Alerts",
+          "Focus",
+          "Hold",
+          "Briefing",
+          "Suspect",
+          "Ignore",
+          "Ops",
+          "Money",
+          "People"
+        ]
+      end
+
+      def add_fixture(message_hash)
+        @messages.unshift(message_hash)
+      end
+
+      def reset!
+        @applied_labels_log.clear
+        @messages = default_fixtures
+      end
+
+      private
+
+      def default_fixtures
+        [
+          {
+            remote_id: "msg-p1-homelab-001",
+            thread_id: "thread-homelab-001",
+            sender: "homelab-alerts@example.local",
+            recipient: "brian@example.com",
+            subject: "CRITICAL: lab-node k3s NVMe pool exhausted & GPU PCIe reset",
+            snippet: "The lab-node k3s node reported NVMe capacity exhaustion and GPU PCIe bus reset causing jarvis crash loop.",
+            body_plain: "CRITICAL ALERT: Node lab-node (10.0.0.10) NVMe storage pool is at 99.8% capacity. GPU PCIe bus reset detected. Deployment jarvis/jarvis has crashed and entered CrashLoopBackOff.",
+            body_html: "<p><strong>CRITICAL ALERT:</strong> Node lab-node (10.0.0.10) NVMe storage pool is at 99.8% capacity. GPU PCIe bus reset detected.</p>",
+            received_at: 10.minutes.ago,
+            raw_headers: {
+              "From" => "homelab-alerts@example.local",
+              "Subject" => "CRITICAL: lab-node k3s NVMe pool exhausted & GPU PCIe reset",
+              "Received-SPF" => "pass (example.local: domain of homelab-alerts@example.local designates 10.0.0.10 as permitted sender)",
+              "DKIM-Signature" => "v=1; a=rsa-sha256; d=example.local;"
+            },
+            remote_labels: ["INBOX", "UNREAD"]
+          },
+          {
+            remote_id: "msg-phishing-sec-002",
+            thread_id: "thread-phishing-sec-002",
+            sender: "security@micros0ft-auth-verify.com",
+            recipient: "brian@example.com",
+            subject: "URGENT: Microsoft 365 Account Suspension within 24 Hours",
+            snippet: "Your Microsoft corporate account has been flagged for abnormal sign-in activity. Immediate re-authentication required.",
+            body_plain: "Your Microsoft corporate account has been flagged for abnormal sign-in activity. Please verify your credentials immediately at https://micros0ft-auth-verify.com/login to prevent permanent account suspension.",
+            body_html: "<p>Your Microsoft account requires re-authentication. Click here to verify: <a href=\"https://micros0ft-auth-verify.com/login\">https://login.microsoftonline.com</a></p>",
+            received_at: 25.minutes.ago,
+            raw_headers: {
+              "From" => "Microsoft Security <security@micros0ft-auth-verify.com>",
+              "Reply-To" => "support-desk@credential-update-portal.ru",
+              "Received-SPF" => "fail (protection.outlook.com: 185.220.101.44 is not allowed to send from micros0ft-auth-verify.com)",
+              "DKIM-Signature" => "v=1; d=micros0ft-auth-verify.com; (verification failed)"
+            },
+            remote_labels: ["INBOX", "UNREAD"]
+          },
+          {
+            remote_id: "msg-invoice-fin-003",
+            thread_id: "thread-invoice-fin-003",
+            sender: "billing@acmecorp.io",
+            recipient: "brian@example.com",
+            subject: "Paid Receipt: Invoice #INV-9821 for October Hosting",
+            snippet: "Thank you for your payment. Your receipt for Invoice #INV-9821 ($149.00 USD) is attached.",
+            body_plain: "Hello Brian, thank you for your payment of $149.00 USD for your monthly homelab hosting and compute subscription. Invoice #INV-9821 is marked as PAID.",
+            body_html: "<p>Hello Brian,<br>Your invoice #INV-9821 has been paid in full.</p>",
+            received_at: 1.hour.ago,
+            raw_headers: {
+              "From" => "billing@acmecorp.io",
+              "Received-SPF" => "pass",
+              "DKIM-Signature" => "v=1; d=acmecorp.io;"
+            },
+            remote_labels: ["INBOX", "UNREAD"]
+          },
+          {
+            remote_id: "msg-thread-collab-004",
+            thread_id: "thread-cutover-004",
+            sender: "elena.rostova@acmepartner.com",
+            recipient: "brian@example.com",
+            subject: "Re: Q4 Homelab & Client Cutover Runbook Sign-Off",
+            snippet: "I will finalize the Postgres 17 logical replication rollback runbook by tomorrow (Oct 18). Marcus, can you lock the k3s NetworkPolicy?",
+            body_plain: "Team, here is where we stand:\n1. Elena Rostova: Finalize Postgres 17 replication rollback runbook by 2026-10-18.\n2. Marcus Vance: Apply k3s NetworkPolicy egress lock for namespace alpha by 2026-10-18.\n3. Devon Brooks: Run billing webhook replay load test by 2026-10-20.\nStaging TLS certificate setup is already complete.",
+            body_html: "<p>Team, here is where we stand on deliverables...</p>",
+            received_at: 2.hours.ago,
+            raw_headers: {
+              "From" => "elena.rostova@acmepartner.com",
+              "Received-SPF" => "pass",
+              "DKIM-Signature" => "v=1; d=acmepartner.com;"
+            },
+            remote_labels: ["INBOX", "UNREAD"]
+          },
+          {
+            remote_id: "msg-newsletter-promo-005",
+            thread_id: "thread-promo-005",
+            sender: "deals-promo@backlinks-booster.biz",
+            recipient: "brian@example.com",
+            subject: "EXCLUSIVE OFFER: Claim 50,000 free backlinks today only!",
+            snippet: "Boost your search domain rating by 300% in 48 hours with our automated backlink booster platform.",
+            body_plain: "Special promotion for developers! Click here to activate your free marketing trial. To unsubscribe, click the link below.",
+            body_html: "<p>Special promotion for developers!</p>",
+            received_at: 3.hours.ago,
+            raw_headers: {
+              "From" => "deals-promo@backlinks-booster.biz",
+              "List-Unsubscribe" => "<mailto:unsub@backlinks-booster.biz>"
+            },
+            remote_labels: ["INBOX", "UNREAD"]
+          }
+        ]
+      end
+    end
+  end
+end

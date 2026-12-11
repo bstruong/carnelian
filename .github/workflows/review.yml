@@ -1,0 +1,67 @@
+# Free Shrek gates: size + invariants + sticky verdict. No paid LLM APIs.
+name: Shrek Review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+concurrency:
+  group: shrek-review-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  size-gate:
+    name: Diff size ≤150
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      # Use PR base/head SHAs (not github.base_ref) so stacked PRs measure vs parent, not stack-root main.
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: git fetch --no-tags origin ${{ github.event.pull_request.base.sha }}
+      - env:
+          BASE_REF: ${{ github.event.pull_request.base.sha }}
+          ALLOW_LARGE_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'large-change-approved') }}
+        run: chmod +x scripts/check-diff-size.sh && ./scripts/check-diff-size.sh
+  invariants:
+    name: Invariant scan
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: git fetch --no-tags origin ${{ github.event.pull_request.base.sha }}
+      - env:
+          BASE_REF: ${{ github.event.pull_request.base.sha }}
+        run: chmod +x scripts/shrek_invariant_scan.py && python3 scripts/shrek_invariant_scan.py
+  sticky-verdict:
+    name: Sticky verdict
+    needs: [size-gate, invariants]
+    if: ${{ always() && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SIZE: ${{ needs.size-gate.result }}
+          INV: ${{ needs.invariants.result }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          M='<!-- carnelian-shrek-review -->'
+          if [[ "$SIZE" == success && "$INV" == success ]]; then
+            V=APPROVED
+            B="$M"$'\n'"## Shrek Review (automated)"$'\n\n'"**Verdict: APPROVED**"$'\n\n'"- Diff size gate passed (≤150 or \`large-change-approved\`)"$'\n'"- Deterministic invariant scan clean"$'\n\n'"Composer five-checks (\`.cursor/rules/code-review.mdc\`) remain required before merge."
+          else
+            V=FLAGGED; X=""
+            [[ "$SIZE" == success ]] || X+="- Diff size gate failed — split PR or add label \`large-change-approved\`"$'\n'
+            [[ "$INV" == success ]] || X+="- Invariant scan failed — see Invariant scan job logs"$'\n'
+            B="$M"$'\n'"## Shrek Review (automated)"$'\n\n'"**Verdict: FLAGGED**"$'\n\n'"$X"$'\n'"Fix, push, and wait for re-run. Manual Composer review cannot override a red automated gate."
+          fi
+          ID=$(gh api "repos/${REPO}/issues/${PR}/comments" --paginate --jq ".[] | select(.body | contains(\"$M\")) | .id" | head -n1 || true)
+          if [[ -n "$ID" ]]; then gh api --method PATCH "repos/${REPO}/issues/comments/${ID}" -f body="$B" >/dev/null
+          else gh api --method POST "repos/${REPO}/issues/${PR}/comments" -f body="$B" >/dev/null; fi
+          echo "Verdict: $V (size=$SIZE invariants=$INV)"; [[ "$V" == APPROVED ]]

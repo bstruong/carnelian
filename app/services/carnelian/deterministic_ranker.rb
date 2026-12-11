@@ -1,0 +1,544 @@
+# frozen_string_literal: true
+
+module Carnelian
+  # Homelab-local ranking: destination and score without calling an LLM.
+  class DeterministicRanker
+    Decision = Struct.new(
+      :destination, :urgency, :category, :score, :suggested_labels,
+      :reasons, :confidence, :action_required, :needs_approval,
+      keyword_init: true
+    )
+
+    OPS_PATTERNS = [
+      /pagerduty/i, /grafana/i, /prometheus/i, /\buptime\b/i, /nagios/i,
+      /sre@/i, /homelab-alerts@/i,
+      /\balert(manager)?@/i
+    ].freeze
+
+
+    # Strong transactional receipts beat Gmail Promotions / deal language.
+    STRONG_RECEIPT_PATTERNS = [
+      /order (is )?complete/i, /payment (received|confirmation)/i,
+      /thanks for your (order|purchase)/i, /charged \$?/i,
+      /\bordered\s+\d+\s+items?\b/i, /order confirmation/i,
+      /refund confirmation/i, /\byour refund\b/i,
+      /payment (processed|successful)/i
+    ].freeze
+
+    RECEIPT_PATTERNS = (STRONG_RECEIPT_PATTERNS + [ /receipt/i ]).freeze
+
+    INVOICE_ACTION_PATTERNS = [
+      /invoice.*(due|overdue|pay now|payment required)/i, /payment (required|failed|declined)/i,
+      /past due/i, /balance due/i
+    ].freeze
+
+    # Avoid bare /\btracking\b/ — recruiting mail often embeds Nylas/Yesware
+    # tracking.* URLs and was misfiled as Shipping (e.g. Quanta outreach).
+    SHIPPING_PATTERNS = [
+      /\bshipped\b/i, /\bdelivered\b/i, /out for delivery/i,
+      /\btracking (number|id|#|code|info|link)\b/i,
+      /\b(package|order|shipment|parcel)\s+tracking\b/i,
+      /\btrack(ing)?\s+(your|this|my)\s+(package|order|shipment|parcel)\b/i,
+      /delivery (update|scheduled)/i, /arriving (today|tomorrow)/i,
+      /package (is )?(on the way|shipped|delivered)/i
+    ].freeze
+
+    SHIPPING_EXCEPTION_PATTERNS = [
+      /delivery (failed|exception|delayed)/i, /unable to deliver/i,
+      /address (problem|required)/i, /action required/i
+    ].freeze
+
+    ACTION_PATTERNS = [
+      /action required/i, /please (review|confirm|reply|respond|approve|sign)/i,
+      /deadline/i, /due (today|tomorrow|by)/i, /\?$/
+    ].freeze
+
+    PROMOTION_PATTERNS = [
+      /sale/i, /deal/i, /save \d+%/i, /exclusive offer/i, /coupon/i,
+      /clearance/i, /limited time/i, /shop now/i
+    ].freeze
+
+    JOB_ALERT_SENDER_PATTERNS = [
+      /\Ajobalerts?-noreply@/i,
+      /@jobalert\.indeed\.com\z/i,
+      /@alert\.indeed\.com\z/i,
+      /@hi\.wellfound\.com\z/i,
+      /@mail\.wellfound\.com\z/i,
+      /@email\.glassdoor\.com\z/i,
+      /@e\.glassdoor\.com\z/i,
+      /@ziprecruiter\.com\z/i,
+      /@messages\.ziprecruiter\.com\z/i,
+      /@dice\.com\z/i,
+      /@talent\.linkedin\.com\z/i,
+      # Clera / Built In job-alert digests (not human recruiter outreach).
+      /@mail\.getclera\.com\z/i,
+      /@getclera\.com\z/i,
+      /@builtin\.com\z/i,
+      /@mail\.builtin\.com\z/i
+    ].freeze
+
+    JOB_ALERT_CONTENT_PATTERNS = [
+      /\bjob alerts?\b/i,
+      /\bnew jobs?:\b/i,
+      /\bis hiring:\b/i,
+      /\b\d+\s+more jobs?\b/i,
+      /\bjobs? that might interest you\b/i,
+      /\brecommended jobs?\b/i,
+      /\bnew software engineering job matches\b/i,
+      /\b\d+\s+new roles? for\b/i
+    ].freeze
+
+    ATS_PLATFORM_SENDER_PATTERNS = [
+      /@[^@]*greenhouse\.io\z/i,
+      /@greenhouse-mail\.com\z/i,
+      /@hire\.lever\.co\z/i,
+      /@email\.lever\.co\z/i,
+      /@[^@]*\.ashbyhq\.com\z/i,
+      /@ashbyhq\.com\z/i,
+      /@[^@]*workablemail\.com\z/i,
+      /@smartrecruiters\.com\z/i,
+      /@[^@]*\.icims\.com\z/i,
+      /@myworkday\.com\z/i,
+      /@[^@]*\.myworkday\.com\z/i,
+      /@jobvite\.com\z/i,
+      /@applytojob\.com\z/i,
+      /@[^@]*\.bamboohr\.com\z/i
+    ].freeze
+
+    ATS_STATUS_CONTENT_PATTERNS = [
+      /thank(s| you) for (your )?appl(y|ying|ication)/i,
+      /application (has been )?received/i,
+      /we received your application/i,
+      /your application (to|for|was|has|is)\b/i,
+      /application submitted/i,
+      /application status/i,
+      /update on your application/i,
+      /regarding your application/i,
+      /\bats confirmation\b/i
+    ].freeze
+
+    NOREPLY_SENDER_PATTERNS = [
+      /\A(no[\-_]?reply|donotreply|do[\-_]?not[\-_]?reply|notifications?)\b/i,
+      /\A(careers|recruiting|talent|jobs|applications?)@/i
+    ].freeze
+
+    attr_reader :email_message, :account
+
+    # Shared skip helper for UI queues (Opportunities) and ATS filing.
+    def self.noreply_like_address?(address)
+      normalized = address.to_s.strip.downcase
+      return false if normalized.blank?
+
+      local = normalized.split("@", 2).first.to_s
+      NOREPLY_SENDER_PATTERNS.any? { |pattern| normalized.match?(pattern) || local.match?(pattern) }
+    end
+
+    def initialize(email_message)
+      @email_message = email_message
+      @account = email_message.email_account
+    end
+
+    def rank
+      if phishing_signal?
+        return decision(
+          destination: "suspect",
+          urgency: "P1",
+          category: "security",
+          score: 95,
+          labels: [ "Suspect" ],
+          reasons: phishing_reasons,
+          confidence: 0.9,
+          action_required: true,
+          needs_approval: !truthy?(account.settings_data["auto_quarantine_phishing"])
+        )
+      end
+
+      if (rule = SenderRule.match_for(account, email_message.sender))
+        return from_sender_rule(rule)
+      end
+
+      if spam_signal?
+        return passive_decision("spam", "Spam label detected", score: 0)
+      end
+
+      # Receipts and shipping beat promotions so Amazon/Audible transaction mail
+      # is not buried by deal language or Gmail's Promotions bucket.
+      if receipt_signal?
+        return decision(
+          destination: "hold",
+          urgency: "P4",
+          category: "receipt",
+          score: 20,
+          labels: [ "Hold", "Receipts" ],
+          reasons: [ "Completed purchase or payment receipt" ],
+          confidence: 0.9,
+          action_required: false,
+          needs_approval: false
+        )
+      end
+
+      if shipping_signal? || shipping_exception_signal?
+        exception = shipping_exception_signal?
+        return decision(
+          destination: exception ? "focus" : "hold",
+          urgency: exception ? "P2" : "P4",
+          category: "shipping",
+          score: exception ? 78 : 25,
+          labels: exception ? [ "Focus", "Shipping" ] : [ "Hold", "Shipping" ],
+          reasons: [ exception ? "Shipping exception needs attention" : "Routine shipping update" ],
+          confidence: 0.88,
+          action_required: exception,
+          needs_approval: false
+        )
+      end
+
+      if job_alert_signal?
+        return passive_decision("spam", "Job alert digest suppressed", score: 0)
+      end
+
+      if application_status_signal?
+        return decision(
+          destination: "hold",
+          urgency: "P4",
+          category: "application",
+          score: 30,
+          labels: [ "Hold", "Applications" ],
+          reasons: [ "Job application status / ATS confirmation" ],
+          confidence: 0.88,
+          action_required: false,
+          needs_approval: false
+        )
+      end
+
+      if promotion_signal?
+        return passive_decision("promotion", "Promotional mail suppressed", score: 5)
+      end
+
+      if google_account_security_signal?
+        return decision(
+          destination: "hold",
+          urgency: "P2",
+          category: "security",
+          score: 55,
+          labels: [ "Hold" ],
+          reasons: [ "Google account security notice" ],
+          confidence: 0.9,
+          action_required: false,
+          needs_approval: false
+        )
+      end
+
+      if ops_signal?
+        return decision(
+          destination: "focus",
+          urgency: "P1",
+          category: "ops",
+          score: 92,
+          labels: [ "Focus", "Ops" ],
+          reasons: [ "Operational alert needs attention" ],
+          confidence: 0.9,
+          action_required: true,
+          needs_approval: false
+        )
+      end
+
+      if invoice_action_signal?
+        return decision(
+          destination: "focus",
+          urgency: "P2",
+          category: "actionable",
+          score: 82,
+          labels: [ "Focus", "Money" ],
+          reasons: [ "Payment or invoice action required" ],
+          confidence: 0.85,
+          action_required: true,
+          needs_approval: false
+        )
+      end
+
+      if linkedin_address? && linkedin_dm_signal?
+        return decision(
+          destination: "focus",
+          urgency: "P2",
+          category: "actionable",
+          score: 80,
+          labels: [ "Focus", "People" ],
+          reasons: [ "LinkedIn direct message" ],
+          confidence: 0.9,
+          action_required: true,
+          needs_approval: false
+        )
+      end
+
+      if linkedin_dms_only? && linkedin_address?
+        return passive_decision("promotion", "LinkedIn noise suppressed", score: 5)
+      end
+
+      if briefing_signal?
+        return decision(
+          destination: "briefing",
+          urgency: "P4",
+          category: "newsletter",
+          score: 25,
+          labels: [ "Briefing" ],
+          reasons: [ "List or bulk mail headers detected" ],
+          confidence: 0.85,
+          action_required: false,
+          needs_approval: false
+        )
+      end
+
+      score, reasons = actionability_score
+      if score >= 60
+        return decision(
+          destination: "focus",
+          urgency: score >= 85 ? "P1" : "P2",
+          category: score >= 70 ? "actionable" : "important",
+          score: score,
+          labels: [ "Focus", "People" ],
+          reasons: reasons,
+          confidence: 0.75,
+          action_required: true,
+          needs_approval: false
+        )
+      end
+
+      decision(
+        destination: "hold",
+        urgency: "P4",
+        category: "reference",
+        score: 35,
+        labels: [ "Hold" ],
+        reasons: [ "Unknown sender; deferred to Hold by default" ],
+        confidence: 0.6,
+        action_required: false,
+        needs_approval: false
+      )
+    end
+
+    private
+
+    def from_sender_rule(rule)
+      destination = Carnelian::RoutingService.new(account).normalize_destination(rule.destination)
+      labels = Carnelian::RoutingService.new(account).labels_for_destination(destination)
+      urgency = destination == "focus" ? "P2" : (destination == "suspect" ? "P1" : "P4")
+      category =
+        case destination
+        when "briefing" then "newsletter"
+        when "suspect" then "security"
+        when "mute" then "promotion"
+        when "focus" then "important"
+        else "reference"
+        end
+
+      decision(
+        destination: destination,
+        urgency: urgency,
+        category: category,
+        score: destination == "focus" ? 85 : 20,
+        labels: labels,
+        reasons: [ "Sender training rule #{rule.pattern} → #{destination}" ],
+        confidence: 1.0,
+        action_required: destination == "focus",
+        needs_approval: false
+      )
+    end
+
+    def decision(destination:, urgency:, category:, score:, labels:, reasons:, confidence:, action_required:, needs_approval:)
+      Decision.new(
+        destination: destination,
+        urgency: urgency,
+        category: category,
+        score: score,
+        suggested_labels: labels,
+        reasons: reasons,
+        confidence: confidence,
+        action_required: action_required,
+        needs_approval: needs_approval
+      )
+    end
+
+    def passive_decision(category, reason, score:)
+      decision(
+        destination: "mute",
+        urgency: "P4",
+        category: category,
+        score: score,
+        labels: [ Carnelian::RoutingService::LABEL_FOR["mute"] ],
+        reasons: [ reason ],
+        confidence: 0.95,
+        action_required: false,
+        needs_approval: false
+      )
+    end
+
+    def headers
+      email_message.raw_headers_data
+    end
+
+    def phishing_signal?
+      spf = headers["Received-SPF"].to_s.downcase
+      dkim = headers["DKIM-Signature"].to_s.downcase
+      reply_to = headers["Reply-To"].to_s
+      subject = email_message.subject.to_s
+      body = email_message.body_plain.to_s
+
+      spf_fail = spf.include?("fail")
+      dkim_fail = dkim.include?("verification failed") || dkim.include?("fail")
+      spoof_subject = subject.match?(/account (suspension|verify|locked)|urgent.*(password|credential|microsoft|google)/i)
+      odd_reply = reply_to.present? && !reply_to.downcase.include?(SenderRule.extract_address(email_message.sender).split("@").last.to_s)
+
+      (spf_fail || dkim_fail) && (spoof_subject || odd_reply || body.match?(/re-?authenticate|verify your (account|credentials)/i))
+    end
+
+    def phishing_reasons
+      reasons = []
+      reasons << "SPF failure" if headers["Received-SPF"].to_s.downcase.include?("fail")
+      reasons << "DKIM failure" if headers["DKIM-Signature"].to_s.downcase.include?("fail")
+      reasons << "Suspicious credential / brand language" if email_message.subject.to_s.match?(/account|verify|password|microsoft|google/i)
+      reasons << "Reply-To domain mismatch" if headers["Reply-To"].present?
+      reasons.presence || [ "Phishing heuristics matched" ]
+    end
+
+    def briefing_signal?
+      headers.key?("List-Unsubscribe") ||
+        headers.key?("List-Id") ||
+        headers["Precedence"].to_s.downcase.include?("bulk") ||
+        headers["X-Mailer"].to_s.match?(/mailchimp|sendgrid|newsletter/i) ||
+        email_message.subject.to_s.match?(/unsubscribe|newsletter|weekly digest/i)
+    end
+
+    def explicit_focus_history?
+      address = SenderRule.extract_address(email_message.sender)
+      return false if address.blank?
+
+      stat = account.sender_stats.find_by(address: address)
+      stat&.focus_count.to_i >= 1 ||
+        account.sender_rules.exists?(pattern: address, destination: %w[focus inbox])
+    end
+
+    def google_account_security_signal?
+      address = SenderRule.extract_address(email_message.sender)
+      address.end_with?("@accounts.google.com") &&
+        email_message.subject.to_s.match?(/security\s+alert/i)
+    end
+
+    def ops_signal?
+      sender_subject = [ email_message.sender, email_message.subject ].join(" ")
+      OPS_PATTERNS.any? { |re| sender_subject.match?(re) }
+    end
+
+
+    def content
+      @content ||= [
+        email_message.sender, email_message.subject, email_message.snippet,
+        email_message.body_plain
+      ].join(" ")
+    end
+
+    def gmail_labels
+      email_message.remote_labels_data.map(&:to_s)
+    end
+
+    def spam_signal?
+      gmail_labels.include?("SPAM")
+    end
+
+    def job_alert_signal?
+      address = SenderRule.extract_address(email_message.sender)
+      return true if JOB_ALERT_SENDER_PATTERNS.any? { |pattern| address.match?(pattern) }
+
+      sender_and_subject = [ email_message.sender, email_message.subject ].join(" ")
+      JOB_ALERT_CONTENT_PATTERNS.any? { |pattern| sender_and_subject.match?(pattern) }
+    end
+
+    def linkedin_dms_only?
+      truthy?(account.settings_data["linkedin_dms_only"])
+    end
+
+    def linkedin_address?
+      address = SenderRule.extract_address(email_message.sender)
+      address.end_with?("@linkedin.com") || address.end_with?(".linkedin.com")
+    end
+
+    def linkedin_dm_signal?
+      email_message.sender.to_s.match?(/\(via LinkedIn\)/i)
+    end
+
+    def file_job_applications?
+      truthy?(account.settings_data["file_job_applications"])
+    end
+
+    def application_status_signal?
+      address = SenderRule.extract_address(email_message.sender)
+      return true if ATS_PLATFORM_SENDER_PATTERNS.any? { |pattern| address.match?(pattern) }
+
+      return false unless file_job_applications?
+
+      noreply_like_sender?(address) &&
+        ATS_STATUS_CONTENT_PATTERNS.any? { |pattern| content.match?(pattern) }
+    end
+
+    def noreply_like_sender?(address = SenderRule.extract_address(email_message.sender))
+      self.class.noreply_like_address?(address)
+    end
+
+    def promotion_signal?
+      gmail_labels.include?("CATEGORY_PROMOTIONS") ||
+        PROMOTION_PATTERNS.any? { |pattern| content.match?(pattern) }
+    end
+
+    def receipt_signal?
+      return true if STRONG_RECEIPT_PATTERNS.any? { |pattern| content.match?(pattern) }
+      # Bare "receipt" in CATEGORY_PROMOTIONS is usually a promo lure, not a purchase record.
+      return false if gmail_labels.include?("CATEGORY_PROMOTIONS")
+
+      content.match?(/receipt/i)
+    end
+
+    def invoice_action_signal?
+      INVOICE_ACTION_PATTERNS.any? { |pattern| content.match?(pattern) }
+    end
+
+    def shipping_signal?
+      SHIPPING_PATTERNS.any? { |pattern| content.match?(pattern) }
+    end
+
+    def shipping_exception_signal?
+      SHIPPING_EXCEPTION_PATTERNS.any? { |pattern| content.match?(pattern) }
+    end
+
+    def actionability_score
+      score = 20
+      reasons = []
+
+      if ACTION_PATTERNS.any? { |pattern| content.match?(pattern) }
+        score += 35
+        reasons << "Direct request, question, or deadline detected"
+      end
+      if explicit_focus_history?
+        score += 25
+        reasons << "Previously trained as important"
+      end
+      if email_message.thread_id.present? &&
+          account.email_messages.where(thread_id: email_message.thread_id).where.not(id: email_message.id).exists?
+        score += 15
+        reasons << "Active conversation thread"
+      end
+      if gmail_labels.include?("IMPORTANT")
+        score += 15
+        reasons << "Marked important in Gmail"
+      end
+      if briefing_signal?
+        score -= 30
+        reasons << "Bulk or list mail"
+      end
+
+      [ score.clamp(0, 100), reasons.presence || [ "No strong action signal" ] ]
+    end
+
+    def truthy?(value)
+      value == true || value.to_s == "true" || value.to_s == "1"
+    end
+  end
+end

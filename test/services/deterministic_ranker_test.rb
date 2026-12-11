@@ -1,0 +1,415 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class DeterministicRankerTest < ActiveSupport::TestCase
+  setup do
+    @account = EmailAccount.create!(name: "Ranker", email: "ranker@example.com")
+  end
+
+  test "list-unsubscribe routes to briefing" do
+    msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-brief",
+      sender: "list@example.com",
+      subject: "Weekly update",
+      raw_headers_data: { "List-Unsubscribe" => "<mailto:u@example.com>" }
+    )
+
+    decision = Carnelian::DeterministicRanker.new(msg).rank
+    assert_equal "briefing", decision.destination
+  end
+
+  test "spf-fail phishing heuristics route to suspect" do
+    msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-phish",
+      sender: "security@micros0ft-auth-verify.com",
+      subject: "URGENT: Microsoft 365 Account Suspension",
+      body_plain: "Please verify your credentials immediately",
+      raw_headers_data: {
+        "Received-SPF" => "fail",
+        "Reply-To" => "evil@elsewhere.ru"
+      }
+    )
+
+    decision = Carnelian::DeterministicRanker.new(msg).rank
+    assert_equal "suspect", decision.destination
+    assert decision.needs_approval
+  end
+
+  test "trained sender overrides heuristics" do
+    SenderRule.upsert_for!(@account, sender: "list@example.com", destination: "focus")
+    msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-train",
+      sender: "list@example.com",
+      subject: "Weekly update",
+      raw_headers_data: { "List-Unsubscribe" => "<mailto:u@example.com>" }
+    )
+
+    decision = Carnelian::DeterministicRanker.new(msg).rank
+    assert_equal "focus", decision.destination
+  end
+
+  test "unknown cold mail defaults to hold" do
+    msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-hold",
+      sender: "stranger@cold.example",
+      subject: "Hello there"
+    )
+
+    decision = Carnelian::DeterministicRanker.new(msg).rank
+    assert_equal "hold", decision.destination
+  end
+
+  test "completed receipt is archived without becoming an action" do
+    msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-receipt",
+      sender: "billing@example.com",
+      subject: "Paid receipt for invoice 123",
+      body_plain: "Thank you for your payment. This invoice is paid in full."
+    )
+
+    decision = Carnelian::DeterministicRanker.new(msg).rank
+    assert_equal "receipt", decision.category
+    assert_equal "hold", decision.destination
+    assert_not decision.action_required
+    assert_includes decision.suggested_labels, "Receipts"
+  end
+
+  test "shipping exception stays in Focus while routine shipping is quiet" do
+    routine = EmailMessage.create!(
+      email_account: @account, remote_id: "r-ship-1", subject: "Your order shipped"
+    )
+    exception = EmailMessage.create!(
+      email_account: @account, remote_id: "r-ship-2",
+      subject: "Delivery exception: action required"
+    )
+
+    routine_decision = Carnelian::DeterministicRanker.new(routine).rank
+    exception_decision = Carnelian::DeterministicRanker.new(exception).rank
+    assert_equal "hold", routine_decision.destination
+    assert_equal "focus", exception_decision.destination
+    assert exception_decision.action_required
+  end
+
+  test "Gmail promotion category suppresses receipt-looking promotions" do
+    msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-promo",
+      subject: "Your free gift receipt",
+      remote_labels_data: [ "CATEGORY_PROMOTIONS" ]
+    )
+
+    decision = Carnelian::DeterministicRanker.new(msg).rank
+    assert_equal "promotion", decision.category
+    assert_equal "mute", decision.destination
+  end
+
+  test "Amazon order confirmations are receipts and tracking is shipping" do
+    ordered = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-amz-ordered",
+      sender: '"Amazon.com" <auto-confirm@amazon.com>',
+      subject: "Ordered 1 item: Printers"
+    )
+    delivered = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-amz-delivered",
+      sender: '"Amazon.com" <order-update@amazon.com>',
+      subject: "Delivered 1 item: Printers",
+      remote_labels_data: [ "CATEGORY_UPDATES" ]
+    )
+    shipped = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-amz-shipped",
+      sender: '"Amazon.com" <shipment-tracking@amazon.com>',
+      subject: "Shipped 1 item: Printers"
+    )
+    tracking_number = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-amz-track-num",
+      sender: '"Amazon.com" <order-update@amazon.com>',
+      subject: "Your package tracking number is ready",
+      body_plain: "Track your package with this tracking number: 1Z999."
+    )
+
+    assert_equal "receipt", Carnelian::DeterministicRanker.new(ordered).rank.category
+    assert_equal "shipping", Carnelian::DeterministicRanker.new(delivered).rank.category
+    assert_equal "shipping", Carnelian::DeterministicRanker.new(shipped).rank.category
+    assert_equal "shipping", Carnelian::DeterministicRanker.new(tracking_number).rank.category
+  end
+
+  test "email tracking links alone are not shipping" do
+    msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-nylas-track",
+      sender: "Vannaro Recruiter <vannaro@quanta.example>",
+      subject: "Quanta | Building what comes next in finance | $19.7M Raised",
+      body_plain: <<~BODY
+        Hi Brian,
+
+        We're a small team in SF and looking to hire senior engineers.
+
+        Senior Product Engineer
+        <https://tracking.us.nylas.com/l/abc123/0/deadbeef>
+
+        Vannaro
+        Quanta Recruiting Team
+      BODY
+    )
+
+    decision = Carnelian::DeterministicRanker.new(msg).rank
+    assert_not_equal "shipping", decision.category, decision.reasons.inspect
+    assert_not_equal "receipt", decision.category, decision.reasons.inspect
+  end
+
+  test "job alert digests are suppressed as spam" do
+    linkedin = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-job-alert",
+      sender: "LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>",
+      subject: "Senior Software Engineer at Toast",
+      raw_headers_data: { "List-Unsubscribe" => "<mailto:u@example.com>" }
+    )
+    indeed = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-indeed-alert",
+      sender: "Indeed <donotreply@jobalert.indeed.com>",
+      subject: "Forward Deployed Engineer (FDE) at Olive Systems. 5 more"
+    )
+    clera = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-clera-alert",
+      sender: "Clera Jobs <jobs@mail.getclera.com>",
+      subject: "1 new role for \"Forward Deployed Engineer, Data Engineer and Backend Engineer\"",
+      raw_headers_data: { "List-Unsubscribe" => "<mailto:u@example.com>" }
+    )
+    builtin = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-builtin-alert",
+      sender: "Built In <noreply@builtin.com>",
+      subject: "New Software Engineering Job Matches",
+      raw_headers_data: { "List-Unsubscribe" => "<mailto:u@example.com>" }
+    )
+    wellfound = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-wellfound-alert",
+      sender: "Wellfound <team@hi.wellfound.com>",
+      subject: "New jobs: Founding Software Engineer at RepoPlug and  4 more jobs",
+      raw_headers_data: { "List-Unsubscribe" => "<mailto:u@example.com>" }
+    )
+
+    linkedin_decision = Carnelian::DeterministicRanker.new(linkedin).rank
+    indeed_decision = Carnelian::DeterministicRanker.new(indeed).rank
+    assert_equal "spam", linkedin_decision.category
+    assert_equal "mute", linkedin_decision.destination
+    assert_equal "spam", indeed_decision.category
+    assert_equal "mute", indeed_decision.destination
+
+    [ clera, builtin, wellfound ].each do |msg|
+      decision = Carnelian::DeterministicRanker.new(msg).rank
+      assert_equal "spam", decision.category, msg.sender
+      assert_equal "mute", decision.destination, msg.sender
+    end
+  end
+
+  test "file_job_applications holds ATS status mail under Applications" do
+    @account.settings_data = @account.settings_data.merge("file_job_applications" => true)
+    @account.save!
+
+    greenhouse = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-ats-gh",
+      sender: "Acme Careers <no-reply@acme.greenhouse.io>",
+      subject: "Thanks for applying to Acme",
+      body_plain: "We received your application for Forward Deployed Engineer."
+    )
+    generic = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-ats-generic",
+      sender: "Careers <noreply@careers.example.com>",
+      subject: "Your application status update",
+      body_plain: "Update on your application for Staff Engineer."
+    )
+
+    greenhouse_decision = Carnelian::DeterministicRanker.new(greenhouse).rank
+    assert_equal "hold", greenhouse_decision.destination
+    assert_equal "application", greenhouse_decision.category
+    assert_includes greenhouse_decision.suggested_labels, "Applications"
+    assert_not greenhouse_decision.action_required
+
+    generic_decision = Carnelian::DeterministicRanker.new(generic).rank
+    assert_equal "application", generic_decision.category
+    assert_equal "hold", generic_decision.destination
+  end
+
+  test "ATS platform senders file as application even when file_job_applications is off" do
+    msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-ats-off",
+      sender: "Acme Careers <no-reply@acme.greenhouse.io>",
+      subject: "Thanks for applying to Acme",
+      raw_headers_data: { "List-Unsubscribe" => "<mailto:u@example.com>" }
+    )
+
+    decision = Carnelian::DeterministicRanker.new(msg).rank
+    assert_equal "application", decision.category
+    assert_equal "hold", decision.destination
+  end
+
+  test "generic noreply application copy still needs file_job_applications" do
+    msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-ats-generic-off",
+      sender: "Careers <noreply@careers.example.com>",
+      subject: "Your application status update",
+      body_plain: "Update on your application for Staff Engineer."
+    )
+    decision = Carnelian::DeterministicRanker.new(msg).rank
+    assert_not_equal "application", decision.category
+  end
+
+  test "LinkedIn via-DM focuses even when linkedin_dms_only is off" do
+    msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-li-dm-off",
+      sender: '"Alex Recruiter (via LinkedIn)" <messages-noreply@linkedin.com>',
+      subject: "Quick chat about a role?",
+      raw_headers_data: { "List-Unsubscribe" => "<mailto:u@example.com>" }
+    )
+    decision = Carnelian::DeterministicRanker.new(msg).rank
+    assert_equal "focus", decision.destination
+    assert_includes decision.suggested_labels, "People"
+  end
+
+  test "linkedin_dms_only focuses via-LinkedIn DMs and mutes other LinkedIn mail" do
+    settings = @account.settings_data.merge("linkedin_dms_only" => true)
+    @account.settings_data = settings
+    @account.save!
+
+    dm = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-li-dm",
+      sender: '"Sviatlana (via LinkedIn)" <messages-noreply@linkedin.com>',
+      subject: "I still want to connect",
+      raw_headers_data: { "List-Unsubscribe" => "<mailto:u@example.com>" }
+    )
+    noise = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-li-noise",
+      sender: "LinkedIn <notifications-noreply@linkedin.com>",
+      subject: "Your profile is popular - 65 search appearances",
+      raw_headers_data: { "List-Unsubscribe" => "<mailto:u@example.com>" }
+    )
+    digest = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-li-digest",
+      sender: "LinkedIn <messages-noreply@linkedin.com>",
+      subject: "See hiring trends for Signify Technology",
+      raw_headers_data: { "List-Unsubscribe" => "<mailto:u@example.com>" }
+    )
+
+    dm_decision = Carnelian::DeterministicRanker.new(dm).rank
+    assert_equal "focus", dm_decision.destination
+    assert_includes dm_decision.suggested_labels, "People"
+    assert dm_decision.action_required
+
+    assert_equal "mute", Carnelian::DeterministicRanker.new(noise).rank.destination
+    assert_equal "mute", Carnelian::DeterministicRanker.new(digest).rank.destination
+  end
+
+  test "linkedin list mail stays briefing when linkedin_dms_only is off" do
+    msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-li-brief",
+      sender: "LinkedIn <notifications-noreply@linkedin.com>",
+      subject: "Your profile is popular - 65 search appearances",
+      raw_headers_data: { "List-Unsubscribe" => "<mailto:u@example.com>" }
+    )
+
+    decision = Carnelian::DeterministicRanker.new(msg).rank
+    assert_equal "briefing", decision.destination
+  end
+
+  test "Audible receipts file quietly while Audible deals stay suppressed" do
+    order = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-aud-order",
+      sender: "Audible <noreply@t.audible.com>",
+      subject: "Thanks, your order is complete",
+      remote_labels_data: [ "CATEGORY_UPDATES" ]
+    )
+    refund = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-aud-refund",
+      sender: "Audible <noreply@t.audible.com>",
+      subject: "Your refund confirmation",
+      snippet: "Your refund for order number: D01-9593491-8925003 has been processed."
+    )
+    deal = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-aud-deal",
+      sender: "Audible <noreply@mail.audible.com>",
+      subject: "We think you'll like today's Daily Deal",
+      remote_labels_data: [ "CATEGORY_PROMOTIONS" ]
+    )
+
+    assert_equal "receipt", Carnelian::DeterministicRanker.new(order).rank.category
+    assert_equal "receipt", Carnelian::DeterministicRanker.new(refund).rank.category
+    deal_decision = Carnelian::DeterministicRanker.new(deal).rank
+    assert_equal "promotion", deal_decision.category
+    assert_equal "mute", deal_decision.destination
+  end
+  test "Google account security alerts hold as security not Ops Focus" do
+    msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-google-sec",
+      sender: "Google <no-reply@accounts.google.com>",
+      subject: "Security alert",
+      body_plain: "A new sign-in on Windows Device"
+    )
+    decision = Carnelian::DeterministicRanker.new(msg).rank
+    assert_equal "hold", decision.destination
+    assert_equal "security", decision.category
+    assert_not_equal "ops", decision.category
+    refute_includes decision.suggested_labels, "Ops"
+    assert_equal "P2", decision.urgency
+  end
+
+  test "bare CRITICAL body without ops sender is not Ops Focus" do
+    msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-critical-noise",
+      sender: "YC Digest <digest@ycombinator.example>",
+      subject: "Startup news you might like",
+      body_plain: "This CRITICAL hiring update is not an infra alert."
+    )
+    decision = Carnelian::DeterministicRanker.new(msg).rank
+    assert_not_equal "ops", decision.category, decision.reasons.inspect
+    assert_not_equal [ "focus", "ops" ], [ decision.destination, decision.category ]
+  end
+
+  test "PagerDuty and Alertmanager CRITICAL still route to Ops Focus" do
+    pd = EmailMessage.create!(
+      email_account: @account, remote_id: "r-pd",
+      sender: "PagerDuty <noreply@pagerduty.com>",
+      subject: "Triggered: api-prod high error rate",
+      body_plain: "CRITICAL service degradation"
+    )
+    am = EmailMessage.create!(
+      email_account: @account, remote_id: "r-am",
+      sender: "Alertmanager <alertmanager@homelab.example>",
+      subject: "disk full on lab-node",
+      body_plain: "CrashLoopBackOff on jarvis"
+    )
+    [ pd, am ].each do |msg|
+      decision = Carnelian::DeterministicRanker.new(msg).rank
+      assert_equal "focus", decision.destination, msg.sender
+      assert_equal "ops", decision.category, msg.sender
+    end
+  end
+end

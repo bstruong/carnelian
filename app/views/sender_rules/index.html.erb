@@ -1,0 +1,71 @@
+<% content_for :title, "Trainings · Carnelian" %>
+
+<header class="page-header">
+  <div class="page-heading">
+    <span class="avatar avatar-lg avatar-all"><%= icon(:users, size: 20) %></span>
+    <div class="page-heading-text">
+      <h1 class="page-title">Sender trainings</h1>
+      <p class="page-sub">Sender overrides applied by DeterministicRanker before any enrichment.</p>
+    </div>
+  </div>
+</header>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2 class="panel-title">Add training</h2>
+    <p class="panel-sub">Use an email address or @domain.com pattern.</p>
+  </div>
+  <%= form_with url: sender_rules_path, method: :post, local: true, class: "train-form" do %>
+    <select name="email_account_id" class="input" required>
+      <% @accounts.each do |account| %>
+        <option value="<%= account.id %>"><%= account.name %> (<%= account.email %>)</option>
+      <% end %>
+    </select>
+    <input type="text" name="pattern" class="input" placeholder="sender@example.com or @example.com" required autocomplete="off">
+    <select name="destination" class="input">
+      <% Carnelian::RoutingService::DESTINATIONS.each do |dest| %>
+        <option value="<%= dest %>"><%= dest.capitalize %></option>
+      <% end %>
+    </select>
+    <button type="submit" class="btn btn-primary"><%= icon(:check) %><span>Save rule</span></button>
+  <% end %>
+</section>
+
+<% if @rules.any? %>
+  <section class="list-group">
+    <% @rules.each do |rule| %>
+      <div class="record-row">
+        <div class="record-main">
+          <span class="record-subject"><%= rule.pattern %></span>
+          <span class="record-meta">
+            <%= rule.email_account.name %>
+            <span class="dot-sep">·</span>
+            <span class="label-pill"><%= rule.destination %></span>
+            <span class="dot-sep">·</span>
+            <%= rule.source %>
+            <span class="dot-sep">·</span>
+            <%= rule.match_type %>
+          </span>
+        </div>
+        <div class="digest-item-actions">
+          <%= form_with url: sender_rule_path(rule), method: :patch, local: true, class: "inline-form" do %>
+            <select name="destination" class="input" onchange="this.form.requestSubmit()">
+              <% Carnelian::RoutingService::DESTINATIONS.each do |dest| %>
+                <option value="<%= dest %>" <%= "selected" if rule.destination == dest %>><%= dest %></option>
+              <% end %>
+            </select>
+          <% end %>
+          <%= button_to sender_rule_path(rule), method: :delete, class: "btn btn-ghost btn-ghost-danger btn-sm", form: { data: { turbo_confirm: "Remove this training?" } } do %>
+            <%= icon(:x, size: 14) %>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  </section>
+<% else %>
+  <div class="empty-state">
+    <span class="empty-icon"><%= icon(:users, size: 28) %></span>
+    <h2 class="empty-title">No trainings yet</h2>
+    <p class="empty-text">Route a review card to Focus/Hold/Briefing to teach Carnelian a sender, or add a rule above.</p>
+  </div>
+<% end %>

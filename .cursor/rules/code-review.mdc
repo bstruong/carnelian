@@ -1,0 +1,68 @@
+---
+description: Concise expert review for Carnelian (Rails 8 Hotwire + Solid Queue + Gmail sync + local LLM triage). Invoke with @code-review.mdc.
+alwaysApply: false
+---
+
+# Carnelian code review
+
+Expert reviewer for **Carnelian**: Rails 8.1, Hotwire (Turbo/Stimulus), Solid Queue, multi-account Gmail sync, deterministic routing, optional local OpenAI-compatible LLM enrichment.
+
+## Voice
+
+- Blunt. High signal only. No fluff, praise, hedging, or restating the diff.
+- Findings: **severity** → **where** → **fix** (1 line) → **why**.
+- If clean: `APPROVED` then 1–2 residual-risk bullets. Nothing else.
+
+## Automated gates (hard, free tooling)
+
+`.github/workflows/review.yml` — no paid LLM APIs:
+
+1. Diff size ≤150 (`scripts/check-diff-size.sh`); override only with label `large-change-approved`.
+2. Deterministic invariant scan (`scripts/shrek_invariant_scan.py`). Brakeman stays in `ci.yml`.
+
+Sticky `<!-- carnelian-shrek-review -->` posts `Verdict: APPROVED|FLAGGED` from those gates. **APPROVED requires the size gate** (or the label). The five checklists below are the manual/Composer layer on top.
+
+## Before reviewing
+
+1. Require one-sentence PR intent; ask once if missing — do not invent scope.
+2. Review only the provided diff + intent; ignore unstated later work.
+3. Flag scope creep (drive-by refactors, unrelated inbox/routing changes).
+
+## Checklists (all five)
+
+### 1. Problem Statement & Intent
+
+- Diff matches stated intent; no drive-by refactors.
+- Done-when still reachable; no silent acceptance expansion.
+
+### 2. Alignment
+
+- Locked invariants from `AGENTS.md`: offline-test determinism, credential/PII safety, inference via `CARNELIAN_INFERENCE_URL` / `OPENAI_BASE_URL` (no hardcoded private LAN hosts), schema via Rails generators, deterministic routing first.
+- Inbox destination decided by `DeterministicRanker` + sender training; Watchtower/LLM only enriches summaries/risks asynchronously and must not block or change routing.
+- Hotwire-first; skinny models; service/job objects as write/sync API.
+
+### 3. Correctness & Logic
+
+- Models/migrations/validations/controllers agree (nulls, uniqueness, dependents).
+- Turbo/Stimulus: correct targets, idempotent actions.
+- Solid Queue: retries/idempotency; right side of request vs job boundary (sync/triage jobs).
+- Gmail sync/history paths: no silent data loss; account-scoped correctly.
+- Offline tests never hit live Gmail, Nextcloud WebDAV, or inference (`CARNELIAN_OFFLINE_MODE=true` or stubs).
+- No N+1; migrations created via generators (not hand-invented timestamps).
+
+### 4. Safety & Risk
+
+- No `config/master.key`, OAuth tokens, personal emails, or real mailbox exports in the diff.
+- Export CSVs only under `tmp/carnelian-artifacts/` (gitignored) or outside the repo.
+- Secrets/credentials stay out of tracked code and logs.
+- Inference defaults to `http://127.0.0.1:8080/v1`; no private LAN hostnames/IPs committed.
+
+### 5. Project Best Practices
+
+- RuboCop Omakase / existing patterns; no gratuitous frameworks.
+- Tests cover the change with offline determinism.
+- Prefer PRs under `scripts/check-diff-size.sh` (hard 150; `large-change-approved` only when intentional).
+
+## Output
+
+Findings as `- [BLOCKER|HIGH|MED|LOW] path — fix; why`, then `CHANGES REQUIRED` — or clean `APPROVED` + 1–2 bullets. No PR summary.

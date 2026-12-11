@@ -1,0 +1,36 @@
+// PASTE ONLY into Tailscale ACL policy. Do NOT apply from agents / automation.
+// Locked: Carnelian MCP and Circles MCP (when exposed) share tag:mcp.
+// grokbot → tag:mcp:443 only. No Funnel.
+//
+// Tag ownership: if devices are created by the Tailscale Kubernetes Operator,
+// ensure the operator tag owns tag:mcp (see Tailscale Operator tag docs).
+
+{
+  "tagOwners": {
+    "tag:mcp": ["autogroup:admin", "tag:k8s-operator"],
+    "tag:grokbot": ["autogroup:admin"],
+    "tag:k8s-operator": ["autogroup:admin"],
+    "tag:k8s": ["tag:k8s-operator"]
+  },
+
+  "acls": [
+    {
+      "action": "accept",
+      "src": ["tag:grokbot"],
+      "dst": ["tag:mcp:443"]
+    }
+    // ...keep existing admin / home rules unchanged...
+  ],
+
+  "tests": [
+    {
+      "src": "tag:grokbot",
+      "accept": ["tag:mcp:443"],
+      "deny": [
+        "tag:mcp:22",
+        "192.168.0.0/16:*",
+        "10.0.0.0/8:*"
+      ]
+    }
+  ]
+}

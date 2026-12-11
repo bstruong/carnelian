@@ -1,0 +1,100 @@
+<% content_for :title, "#{@opportunity.company} · Carnelian" %>
+<% content_for :main_class, "main-opportunity-show" %>
+
+<div class="opportunities-show-layout">
+  <div class="opportunities-show-main">
+    <%= link_to opportunities_path(year: params[:year].presence || Carnelian::OpportunityCatalog::DEFAULT_YEAR), class: "back-link" do %>
+      <%= icon(:arrow_left, size: 14) %> Back to opportunities
+    <% end %>
+
+    <header class="command-header opportunity-detail-header">
+      <div class="opportunity-detail-header__copy">
+        <p class="eyebrow">Opportunity candidate</p>
+        <h1 class="command-title"><%= @opportunity.company %> · <%= @opportunity.role %></h1>
+        <p class="opportunity-detail-subject" title="<%= plain_preview(@opportunity.subject) %>">
+          <%= plain_preview(@opportunity.subject) %>
+        </p>
+        <p class="command-subtitle">
+          <span class="kind-pill"><%= @opportunity.kind %></span>
+          <%= @opportunity.from_name %> · <%= @opportunity.from_email %> · <%= @opportunity.signal %> confidence
+          <% if @opportunity.message_count.to_i > 1 %>
+            · <%= @opportunity.message_count %> messages
+          <% end %>
+        </p>
+      </div>
+      <div class="page-actions">
+        <%= button_to "Not outreach", dismiss_opportunity_path(@opportunity.id), method: :post, class: "btn btn-secondary" %>
+        <%= link_to "Confirm for Circles", confirm_opportunity_path(@opportunity.id), class: "btn btn-primary" %>
+      </div>
+    </header>
+
+    <div class="opportunities-detail-grid">
+      <section class="panel">
+        <div class="panel-head"><h2 class="panel-title">Extracted fields</h2></div>
+        <dl class="setting-list">
+          <div class="setting-row"><dt>Company</dt><dd class="setting-value"><%= @opportunity.company %></dd></div>
+          <div class="setting-row"><dt>Role</dt><dd class="setting-value"><%= @opportunity.role %></dd></div>
+          <div class="setting-row"><dt>Kind</dt><dd class="setting-value"><%= @opportunity.kind %></dd></div>
+          <div class="setting-row"><dt>Mailbox</dt><dd class="setting-value"><%= @opportunity.mailbox_email %></dd></div>
+        </dl>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2 class="panel-title">Why this surfaced</h2></div>
+        <div class="panel-body">
+          <ul class="reason-list">
+            <% @opportunity.reasons.each do |reason| %>
+              <li><%= reason %></li>
+            <% end %>
+          </ul>
+          <p class="muted reason-reject">Rejected class: automation / newsletter / transactional</p>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel opportunity-thread-panel">
+      <div class="panel-head">
+        <h2 class="panel-title">
+          Thread
+          <% if @thread_messages.size > 1 %>
+            <span class="muted">(<%= @thread_messages.size %> messages · oldest → newest)</span>
+          <% end %>
+        </h2>
+      </div>
+      <div class="panel-body opportunity-thread-list">
+        <% if @thread_messages.any? %>
+          <% @thread_messages.each_with_index do |message, index| %>
+            <article class="opportunity-thread-message<%= " is-latest" if index == @thread_messages.size - 1 %>">
+              <header class="opportunity-thread-message__meta">
+                <div class="opportunity-thread-message__from">
+                  <strong><%= sender_name(message.sender) %></strong>
+                  <span class="muted"><%= sender_address(message.sender) %></span>
+                </div>
+                <time class="muted" datetime="<%= message.received_at&.iso8601 %>">
+                  <%= message.received_at&.strftime("%b %-d, %Y · %-I:%M %p") || "Unknown time" %>
+                </time>
+              </header>
+              <% if message.subject.present? %>
+                <p class="opportunity-thread-message__subject" title="<%= plain_preview(message.subject) %>">
+                  <%= plain_preview(message.subject) %>
+                </p>
+              <% end %>
+              <div class="opportunity-thread-message__body">
+                <%# Decode Gmail entities, then escape, then paragraphize — never sanitize away the escaped markup. %>
+                <%= simple_format(ERB::Util.html_escape(plain_preview(message.body_plain.presence || message.snippet)), {}, sanitize: false) %>
+              </div>
+            </article>
+          <% end %>
+        <% else %>
+          <p><%= plain_preview(@opportunity.snippet) %></p>
+        <% end %>
+        <p class="muted opportunity-thread-footnote">Circles gets a structured candidate only after Confirm.</p>
+      </div>
+    </section>
+  </div>
+
+  <%= render "opportunities/analyze_chat",
+        opportunity: @opportunity,
+        analyze_messages: @analyze_messages || [] %>
+</div>
+

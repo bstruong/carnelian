@@ -1,0 +1,138 @@
+<% content_for :title, "Job opportunities · Carnelian" %>
+<% content_for :main_class, "main-opportunities" %>
+
+<header class="command-header">
+  <div>
+    <p class="eyebrow">Inbound outreach</p>
+    <h1 class="command-title">Job opportunities</h1>
+    <p class="command-subtitle">They wrote to you — recruiters, HMs, and founders. Automation stays hidden.</p>
+  </div>
+  <div class="page-actions">
+    <%= button_to sync_all_email_accounts_path, method: :post, class: "btn btn-secondary", form_class: "sync-form" do %>
+      <%= icon(:refresh) %><span>Sync mailboxes</span>
+    <% end %>
+  </div>
+</header>
+
+<div class="callout callout-info" role="note">
+  <%= icon(:inbox, size: 16) %>
+  <div>
+    <strong>Not the full inbox</strong>
+    <p>This tab only shows inbound outreach from synced mail. Noreply, digests, and automation never appear in the default list.</p>
+  </div>
+</div>
+
+<nav class="opportunities-year-nav" aria-label="Opportunity year">
+  <%= link_to "2026", opportunities_path(year: 2026),
+        class: "opportunities-year-link#{@year == 2026 ? " is-active" : ""}" %>
+  <%= link_to "All years", opportunities_path(year: "all"),
+        class: "opportunities-year-link#{@year.nil? ? " is-active" : ""}" %>
+  <% if @year.present? && @year != 2026 %>
+    <%= link_to @year.to_s, opportunities_path(year: @year),
+          class: "opportunities-year-link is-active" %>
+  <% end %>
+</nav>
+
+<section class="glance-grid opportunities-glance" aria-label="Outreach glance">
+  <div class="glance-card glance-attention">
+    <span class="glance-content">
+      <span class="glance-value"><%= @stats[:open] %></span>
+      <span class="glance-label">Open outreach<%= @year ? " · #{@year}" : "" %></span>
+    </span>
+  </div>
+  <div class="glance-card">
+    <span class="glance-content">
+      <span class="glance-value"><%= @stats[:needs_confirm] %></span>
+      <span class="glance-label">Needs confirm</span>
+    </span>
+  </div>
+  <div class="glance-card">
+    <span class="glance-content">
+      <span class="glance-value"><%= @stats[:auto_skipped] %></span>
+      <span class="glance-label">Auto-skipped</span>
+    </span>
+  </div>
+</section>
+
+<section class="panel opportunities-panel">
+  <div class="panel-head opportunities-panel-head">
+    <div>
+      <h2 class="panel-title">Inbound outreach<%= @year ? " · #{@year}" : "" %></h2>
+      <p class="panel-sub">High-signal people who wrote about roles<%= @year ? " in #{@year}" : "" %>.</p>
+    </div>
+    <span class="panel-count">High signal</span>
+  </div>
+
+  <% if @opportunities.any? %>
+    <div class="opportunities-table-wrap">
+      <table class="opportunities-table">
+        <thead>
+          <tr>
+            <th>Company / role</th>
+            <th>From</th>
+            <th>Subject</th>
+            <th>When</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @opportunities.each do |opportunity| %>
+            <tr>
+              <td class="opportunities-company-cell">
+                <strong class="opportunities-clip" title="<%= opportunity.company %>"><%= opportunity.company %></strong>
+                <span class="muted-line opportunities-clip" title="<%= opportunity.role %>"><%= opportunity.role %></span>
+              </td>
+              <td class="opportunities-from-cell">
+                <span class="opportunities-clip" title="<%= opportunity.from_name %>"><%= opportunity.from_name %></span>
+                <span class="muted-line opportunities-clip" title="<%= opportunity.kind %> · <%= opportunity.mailbox_email %>"><%= opportunity.kind %> · <%= opportunity.mailbox_email %></span>
+              </td>
+              <td class="opportunities-subject-cell">
+                <span class="opportunities-subject" title="<%= plain_preview(opportunity.subject) %>">
+                  <%= plain_preview(opportunity.subject) %>
+                </span>
+                <% if opportunity.message_count.to_i > 1 %>
+                  <span class="muted-line"><%= opportunity.message_count %> messages</span>
+                <% end %>
+              </td>
+              <td class="muted opportunities-when-cell"><%= opportunity.received_label %></td>
+              <td class="opportunities-actions">
+                <%= link_to "Open", opportunity_path(opportunity.id, year: year_param), class: "btn btn-secondary" %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <div class="calm-state">
+      <span class="calm-icon"><%= icon(:circle_check, size: 24) %></span>
+      <div>
+        <% if @year %>
+          <h2>No <%= @year %> inbound outreach yet</h2>
+          <p>
+            Synced mail for <%= @year %> didn’t surface recruiter, HM, or founder outreach.
+            <%= link_to "Show all years", opportunities_path(year: "all") %> or sync mailboxes and try again.
+          </p>
+        <% else %>
+          <h2>No inbound outreach</h2>
+          <p>When recruiters, HMs, or founders write to you, they’ll show up here after sync.</p>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2 class="panel-title">Hidden by design</h2>
+  </div>
+  <div class="panel-body">
+    <p class="muted">
+      Auto-skipped examples (not shown above): noreply@…, digests, mailer-daemon,
+      LinkedIn “people you may know”, calendar tool invites, shipping notifications.
+    </p>
+    <p class="muted">
+      The auto-skipped count is for trust — audit filters in Settings later, don’t triage the whole mailbox here.
+    </p>
+  </div>
+</section>

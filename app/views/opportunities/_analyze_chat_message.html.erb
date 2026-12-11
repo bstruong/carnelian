@@ -1,0 +1,7 @@
+<%# locals: role:, content:, error: false %>
+<% role = local_assigns.fetch(:role) %>
+<% content = local_assigns.fetch(:content).to_s %>
+<% error = local_assigns.fetch(:error, false) %>
+<div class="analyze-chat-bubble analyze-chat-bubble--<%= role %> <%= 'analyze-chat-bubble--error' if error %>" data-role="<%= role %>">
+  <%= simple_format(content) %>
+</div>

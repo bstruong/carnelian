@@ -1,0 +1,26 @@
+# Non-secret runtime config for Carnelian MCP on homelab k3s.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: carnelian-app
+  namespace: carnelian
+  labels:
+    app.kubernetes.io/name: carnelian
+    app.kubernetes.io/component: config
+data:
+  RAILS_ENV: "production"
+  # Single process: Solid Queue inside Puma (SQLite-safe; do not scale replicas).
+  SOLID_QUEUE_IN_PUMA: "true"
+  # Thruster / Rails listen (Dockerfile EXPOSE 80).
+  PORT: "80"
+  # MagicDNS Host allowlist for MCP Streamable HTTP (comma-separated).
+  # Replace <tailnet> with the real Tailscale DNS suffix.
+  CARNELIAN_MCP_ALLOWED_HOSTS: "carnelian-mcp,carnelian-mcp.<tailnet>.ts.net"
+  # Replace <tailnet>; used for ntfy action links (https after Tailscale Ingress).
+  APP_HOST: "https://carnelian-mcp.<tailnet>.ts.net"
+  # Tailscale Ingress terminates TLS; app stays HTTP in-cluster.
+  CARNELIAN_FORCE_SSL: "true"
+  # In-cluster ntfy topic; Bearer token is Secret NTFY_TOKEN.
+  NTFY_URL: "http://ntfy.monitoring.svc.cluster.local:8080/watchtower-alerts"
+  # In-cluster OpenAI-compatible inference Service. Replace with your lab endpoint.
+  CARNELIAN_INFERENCE_URL: "http://inference.inference.svc.cluster.local:8080/v1"

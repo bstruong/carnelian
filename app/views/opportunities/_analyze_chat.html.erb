@@ -1,0 +1,68 @@
+<%# locals: opportunity:, analyze_messages: [] %>
+<% messages = local_assigns.fetch(:analyze_messages, []) %>
+<% status = inference_status(model: analyze_model_for(opportunity)) %>
+<% offline = status[:state] == "offline" %>
+<aside class="analyze-chat-rail" aria-label="Analyze chat" data-analyze-chat-rail>
+  <header class="analyze-chat-rail__head">
+    <strong class="analyze-chat-rail__title">Analyze</strong>
+    <span class="analyze-chat-rail__scope">
+      <% if opportunity.message_count.to_i > 1 %>
+        this thread · <%= opportunity.message_count %> messages
+      <% else %>
+        this email
+      <% end %>
+    </span>
+  </header>
+
+  <p class="analyze-chat-rail__context">
+    Analyzing: <%= opportunity.company %> · <%= plain_preview(opportunity.subject).truncate(72) %>
+    <% if opportunity.message_count.to_i > 1 %>
+      · <%= opportunity.message_count %> messages
+    <% end %>
+  </p>
+
+  <div id="analyze-chat-transcript" class="analyze-chat-transcript" data-analyze-chat-transcript>
+    <%= render "opportunities/analyze_chat_message",
+          role: "assistant",
+          content: "I can summarize this outreach, score fit, or draft a short Circles note. Ask anything about this thread only." %>
+
+    <% if messages.any? %>
+      <% messages.each do |msg| %>
+        <%= render "opportunities/analyze_chat_message",
+              role: msg.role,
+              content: msg.content %>
+      <% end %>
+    <% elsif offline %>
+      <%= render "opportunities/analyze_chat_message",
+            role: "user",
+            content: "Is this real recruiter outreach or a blast?" %>
+      <%= render "opportunities/analyze_chat_message",
+            role: "assistant",
+            content: "Looks personalized from the extracted fields and reasons. Sender and subject match inbound outreach patterns. Suggest Confirm after a quick skim of the ask. (Offline mock — local LLM not required for this shell.)" %>
+    <% end %>
+  </div>
+
+  <%= form_with url: opportunity_analyze_chats_path(opportunity.id),
+        method: :post,
+        class: "analyze-chat-composer",
+        data: { turbo_stream: true },
+        html: { id: "analyze-chat-form" } do |f| %>
+    <%= f.text_area :message,
+          id: "analyze-chat-input",
+          class: "analyze-chat-input",
+          rows: 2,
+          placeholder: "Ask about role, fit, or draft a reply…",
+          aria: { label: "Analyze message" },
+          required: true %>
+    <div class="analyze-chat-composer__row">
+      <span class="analyze-chat-engine muted">
+        <% if offline %>
+          Inference offline · <%= status[:model] %> · shell only
+        <% else %>
+          Local LLM · <%= status[:model] %> · <%= status[:detail] %>
+        <% end %>
+      </span>
+      <%= f.submit "Send", class: "btn btn-primary analyze-chat-send", data: { disable_with: "…" } %>
+    </div>
+  <% end %>
+</aside>

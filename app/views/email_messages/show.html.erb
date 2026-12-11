@@ -1,0 +1,52 @@
+<% content_for :title, "#{@message.subject} · Carnelian" %>
+<div class="message-detail">
+  <%= link_to request.referer.presence || root_path, class: "back-link" do %>
+    <%= icon(:arrow_left) %><span>Back</span>
+  <% end %>
+
+  <article class="message-sheet">
+    <header class="message-header">
+      <div>
+        <p class="eyebrow"><%= @message.email_account.name %></p>
+        <h1><%= @message.subject.presence || "(no subject)" %></h1>
+      </div>
+      <% if @record %><%= urgency_badge(@record.urgency) %><% end %>
+      <div class="message-sender">
+        <%= sender_avatar(@message.sender) %>
+        <div>
+          <strong><%= sender_name(@message.sender) %></strong>
+          <span><%= @message.sender %> → <%= @message.recipient %></span>
+        </div>
+        <time><%= @message.received_at&.strftime("%b %-d, %Y at %-I:%M %p") %></time>
+      </div>
+    </header>
+
+    <% if @record&.summary.present? %>
+      <aside class="message-insight">
+        <%= icon(:sparkles) %>
+        <div><strong>Carnelian’s take</strong><p><%= @record.summary %></p></div>
+      </aside>
+    <% end %>
+
+    <div class="message-body">
+      <%= simple_format(plain_preview(@message.body_plain.presence || @message.snippet)) %>
+    </div>
+
+    <% if @record %>
+      <footer class="message-actions">
+        <%= button_to done_triage_record_path(@record), method: :post, class: "btn btn-primary" do %>
+          <%= icon(:check) %><span>Done</span>
+        <% end %>
+        <%= button_to snooze_triage_record_path(@record), method: :post,
+              params: { duration: "tomorrow" }, class: "btn btn-secondary" do %>
+          <%= icon(:clock) %><span>Snooze until tomorrow</span>
+        <% end %>
+        <%= button_to route_triage_record_path(@record), method: :post,
+              params: { destination: "focus", category: "important", action_required: true, train: true },
+              class: "btn btn-ghost" do %>
+          Keep in Focus
+        <% end %>
+      </footer>
+    <% end %>
+  </article>
+</div>

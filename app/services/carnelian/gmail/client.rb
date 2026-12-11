@@ -1,0 +1,227 @@
+# frozen_string_literal: true
+
+require "cgi"
+require "google/apis/gmail_v1"
+require "googleauth"
+
+module Carnelian
+  module Gmail
+    class Client
+      attr_reader :account
+
+      def initialize(account)
+        @account = account
+        @service = Google::Apis::GmailV1::GmailService.new
+        @service.authorization = authorize_credentials!
+      end
+
+      def fetch_messages(limit: 25, query: "newer_than:30d", page_token: nil)
+        messages, = fetch_messages_page(limit: limit, query: query, page_token: page_token)
+        messages
+      end
+
+      # Returns [messages, next_page_token] so callers can page without re-pulling
+      # the same first N results. Spaces get_user_message calls to reduce Gmail
+      # units/min quota pressure during large backfills.
+      def fetch_messages_page(limit: 25, query: "newer_than:30d", page_token: nil)
+        result = @service.list_user_messages(
+          "me", max_results: [ limit, 500 ].min, q: query, page_token: page_token
+        )
+        messages = Array(result.messages).first(limit).filter_map do |summary|
+          msg = fetch_message(summary.id)
+          sleep 0.35
+          msg
+        end
+        [ messages, result.next_page_token ]
+      end
+
+      def fetch_history(start_history_id:, limit: 500)
+        changed_ids = []
+        deleted_ids = []
+        token = nil
+        latest_history_id = start_history_id
+
+        loop do
+          result = @service.list_user_histories(
+            "me",
+            start_history_id: start_history_id,
+            history_types: %w[messageAdded labelAdded labelRemoved messageDeleted],
+            max_results: [ limit, 500 ].min,
+            page_token: token
+          )
+          Array(result.history).each do |entry|
+            latest_history_id = [ latest_history_id.to_i, entry.id.to_i ].max.to_s
+            changed_ids.concat(history_message_ids(entry, :messages_added))
+            changed_ids.concat(history_message_ids(entry, :labels_added))
+            changed_ids.concat(history_message_ids(entry, :labels_removed))
+            deleted_ids.concat(history_message_ids(entry, :messages_deleted))
+          end
+          latest_history_id = result.history_id.to_s if result.history_id.present?
+          token = result.next_page_token
+          break if token.blank? || changed_ids.uniq.size >= limit
+        end
+
+        changed_ids -= deleted_ids
+        {
+          messages: changed_ids.uniq.first(limit).filter_map { |id| fetch_message(id) },
+          deleted_ids: deleted_ids.uniq,
+          history_id: latest_history_id
+        }
+      end
+
+      def current_history_id
+        @service.get_user_profile("me").history_id.to_s
+      end
+
+      def apply_labels(remote_id:, add_labels: [], remove_labels: [])
+        label_map = ensure_labels_exist(add_labels)
+        add_ids = add_labels.map { |l| label_map[l] }.compact
+        remove_ids = remove_labels.map { |l| label_map[l] }.compact
+
+        return true if add_ids.empty? && remove_ids.empty?
+
+        req = Google::Apis::GmailV1::ModifyMessageRequest.new(
+          add_label_ids: add_ids,
+          remove_label_ids: remove_ids
+        )
+        @service.modify_message("me", remote_id, req)
+        true
+      end
+
+      def get_labels
+        res = @service.list_user_labels("me")
+        Array(res.labels).map(&:name)
+      end
+
+      def create_label(name)
+        new_label = Google::Apis::GmailV1::Label.new(
+          name: name,
+          label_list_visibility: "labelShow",
+          message_list_visibility: "show"
+        )
+        @service.create_user_label("me", new_label)
+      end
+
+      # Public full-message fetch for lead body hydration / audits.
+      def fetch_full_message(remote_id)
+        fetch_message(remote_id)
+      end
+
+      private
+
+      def fetch_message(id)
+        parse_message(@service.get_user_message("me", id, format: "full"))
+      rescue Google::Apis::ClientError => e
+        raise unless e.status_code == 404
+      end
+
+      def history_message_ids(entry, field)
+        Array(entry.public_send(field)).filter_map { |change| change.message&.id }
+      end
+
+      def authorize_credentials!
+        client = Signet::OAuth2::Client.new(
+          token_credential_uri: "https://oauth2.googleapis.com/token",
+          client_id: account.client_id.presence || Rails.application.credentials.dig(:google, :client_id) || ENV["GOOGLE_CLIENT_ID"],
+          client_secret: account.client_secret.presence || Rails.application.credentials.dig(:google, :client_secret) || ENV["GOOGLE_CLIENT_SECRET"],
+          refresh_token: account.refresh_token,
+          access_token: account.access_token,
+          expires_at: account.token_expires_at
+        )
+
+        if client.expired? && client.refresh_token.present?
+          client.refresh!
+          account.update!(
+            access_token: client.access_token,
+            token_expires_at: client.expires_at
+          )
+        end
+
+        client
+      end
+
+      def ensure_labels_exist(label_names)
+        existing = @service.list_user_labels("me").labels || []
+        map = existing.each_with_object({}) { |lbl, h| h[lbl.name] = lbl.id }
+
+        label_names.each do |name|
+          next if map[name]
+
+          created = create_label(name)
+          map[name] = created.id
+        end
+
+        map
+      end
+
+      def parse_message(msg)
+        headers = {}
+        (msg.payload&.headers || []).each do |hdr|
+          headers[hdr.name] = hdr.value
+        end
+
+        body_plain, body_html = extract_bodies(msg.payload)
+
+        {
+          remote_id: msg.id,
+          thread_id: msg.thread_id,
+          sender: headers["From"] || "unknown",
+          recipient: headers["To"] || account.email,
+          subject: headers["Subject"] || "(No Subject)",
+          snippet: CGI.unescapeHTML(msg.snippet.to_s),
+          body_plain: body_plain,
+          body_html: body_html,
+          received_at: Time.at((msg.internal_date.to_i / 1000.0)),
+          raw_headers: headers,
+          remote_labels: msg.label_ids || []
+        }
+      end
+
+      def extract_bodies(payload)
+        return ["", ""] if payload.nil?
+
+        plain = ""
+        html = ""
+
+        if payload.parts.present?
+          payload.parts.each do |part|
+            if part.mime_type == "text/plain" && part.body&.data
+              plain += decode_base64(part.body.data)
+            elsif part.mime_type == "text/html" && part.body&.data
+              html += decode_base64(part.body.data)
+            elsif part.parts.present?
+              p_plain, p_html = extract_bodies(part)
+              plain += p_plain
+              html += p_html
+            end
+          end
+        elsif payload.body&.data
+          decoded = decode_base64(payload.body.data)
+          if payload.mime_type == "text/html"
+            html = decoded
+          else
+            plain = decoded
+          end
+        end
+
+        [plain, html]
+      end
+
+      def decode_base64(data)
+        return "" if data.nil?
+
+        str = data.to_s
+        # google-api-client often returns already-decoded bytes tagged ASCII-8BIT.
+        decoded =
+          begin
+            Base64.urlsafe_decode64(str)
+          rescue ArgumentError
+            str
+          end
+        utf8 = decoded.to_s.force_encoding(Encoding::UTF_8)
+        utf8 = utf8.encode(Encoding::UTF_8, invalid: :replace, undef: :replace) unless utf8.valid_encoding?
+        utf8
+      end
+    end
+  end
+end

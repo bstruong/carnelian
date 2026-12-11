@@ -1,0 +1,193 @@
+<% content_for :title, "#{@account.name} settings · Carnelian" %>
+<% settings = @account.settings_data %>
+<% taxonomy = @account.taxonomy_data %>
+
+<%= link_to root_path(account_id: @account.id), class: "back-link" do %>
+  <%= icon(:arrow_left, size: 14) %> Back to inbox
+<% end %>
+
+<header class="page-header">
+  <div class="page-heading">
+    <%= account_avatar(@account, size: :lg) %>
+    <div class="page-heading-text">
+      <h1 class="page-title"><%= @account.name %></h1>
+      <p class="page-sub">
+        <span><%= @account.email %></span>
+        <span class="dot-sep">·</span>
+        <span class="nowrap"><%= icon(:clock, size: 12) %> Synced <%= short_time_ago(@account.last_synced_at) %></span>
+        <span class="dot-sep">·</span>
+        <span class="status-chip <%= account_sync_status_chip_class(@account) %>" title="<%= @account.last_sync_error %>">
+          <span class="status-dot"></span><%= account_sync_status_label(@account) %>
+        </span>
+      </p>
+      <% if @account.last_sync_status == EmailAccount::SYNC_STATUS_ERROR && @account.last_sync_error.present? %>
+        <p class="account-sync-error"><%= @account.last_sync_error %></p>
+      <% end %>
+    </div>
+  </div>
+  <div class="page-actions">
+    <%= button_to sync_email_account_path(@account), method: :post, class: "btn btn-secondary btn-sync", form_class: "sync-form" do %>
+      <%= icon(:refresh) %><span>Sync</span>
+    <% end %>
+  </div>
+</header>
+
+<div class="settings-stack">
+  <section class="panel">
+    <div class="panel-head">
+      <h2 class="panel-title">Automation</h2>
+      <p class="panel-sub">How triage results are applied to this inbox.</p>
+    </div>
+
+    <%= form_with url: email_account_path(@account), method: :patch, local: true, class: "settings-form" do %>
+      <dl class="setting-list">
+        <div class="setting-row">
+          <dt>Auto-defer Hold / Briefing<span>Remove Hold and Briefing mail from Inbox automatically</span></dt>
+          <dd>
+            <label class="toggle">
+              <input type="hidden" name="settings[auto_archive_p4]" value="0">
+              <input type="checkbox" name="settings[auto_archive_p4]" value="1" <%= "checked" if settings["auto_archive_p4"] %>>
+              <span class="toggle-ui"></span>
+            </label>
+          </dd>
+        </div>
+        <div class="setting-row">
+          <dt>Auto-route Suspect<span>Apply Suspect and leave Inbox without review</span></dt>
+          <dd>
+            <label class="toggle">
+              <input type="hidden" name="settings[auto_quarantine_phishing]" value="0">
+              <input type="checkbox" name="settings[auto_quarantine_phishing]" value="1" <%= "checked" if settings["auto_quarantine_phishing"] %>>
+              <span class="toggle-ui"></span>
+            </label>
+          </dd>
+        </div>
+        <div class="setting-row">
+          <dt>LLM enrichment<span>Async Watchtower summaries after deterministic routing</span></dt>
+          <dd>
+            <label class="toggle">
+              <input type="hidden" name="settings[llm_enrichment_enabled]" value="0">
+              <input type="checkbox" name="settings[llm_enrichment_enabled]" value="1" <%= "checked" if settings["llm_enrichment_enabled"] %>>
+              <span class="toggle-ui"></span>
+            </label>
+          </dd>
+        </div>
+        <div class="setting-row">
+          <dt>LinkedIn DMs only<span>Only direct messages to Focus; mute the rest</span></dt>
+          <dd>
+            <label class="toggle">
+              <input type="hidden" name="settings[linkedin_dms_only]" value="0">
+              <input type="checkbox" name="settings[linkedin_dms_only]" value="1" <%= "checked" if settings["linkedin_dms_only"] %>>
+              <span class="toggle-ui"></span>
+            </label>
+          </dd>
+        </div>
+        <div class="setting-row">
+          <dt>File job applications<span>ATS / application-status no-replies to Hold + Applications</span></dt>
+          <dd>
+            <label class="toggle">
+              <input type="hidden" name="settings[file_job_applications]" value="0">
+              <input type="checkbox" name="settings[file_job_applications]" value="1" <%= "checked" if settings["file_job_applications"] %>>
+              <span class="toggle-ui"></span>
+            </label>
+          </dd>
+        </div>
+        <div class="setting-row">
+          <dt>Notify on P1<span>Push an ntfy alert for urgent mail</span></dt>
+          <dd>
+            <label class="toggle">
+              <input type="hidden" name="settings[notify_on_p1]" value="0">
+              <input type="checkbox" name="settings[notify_on_p1]" value="1" <%= "checked" if settings["notify_on_p1"] %>>
+              <span class="toggle-ui"></span>
+            </label>
+          </dd>
+        </div>
+        <div class="setting-row">
+          <dt>Notify when uncertain<span>Push an alert when a message needs review</span></dt>
+          <dd>
+            <label class="toggle">
+              <input type="hidden" name="settings[notify_on_uncertain]" value="0">
+              <input type="checkbox" name="settings[notify_on_uncertain]" value="1" <%= "checked" if settings["notify_on_uncertain"] %>>
+              <span class="toggle-ui"></span>
+            </label>
+          </dd>
+        </div>
+        <div class="setting-row">
+          <dt>Daily digest<span>Generate a Hold/Briefing digest for this account</span></dt>
+          <dd>
+            <label class="toggle">
+              <input type="hidden" name="settings[digest_enabled]" value="0">
+              <input type="checkbox" name="settings[digest_enabled]" value="1" <%= "checked" if settings["digest_enabled"] %>>
+              <span class="toggle-ui"></span>
+            </label>
+          </dd>
+        </div>
+        <div class="setting-row">
+          <dt>Digest hour (UTC)<span>When the daily digest job should ideally run</span></dt>
+          <dd>
+            <input type="number" name="settings[digest_hour]" min="0" max="23" step="1"
+                   value="<%= settings['digest_hour'] || 7 %>" class="input setting-number">
+          </dd>
+        </div>
+        <div class="setting-row">
+          <dt>Enrichment model<span>Watchtower model for async summaries</span></dt>
+          <dd>
+            <input type="text" name="settings[model_preset]" value="<%= settings['model_preset'] %>" class="input setting-text">
+          </dd>
+        </div>
+        <div class="setting-row">
+          <dt>Deep audit model<span>Optional heavier model for audits</span></dt>
+          <dd>
+            <input type="text" name="settings[deep_audit_model_preset]" value="<%= settings['deep_audit_model_preset'] %>" class="input setting-text">
+          </dd>
+        </div>
+      </dl>
+      <div class="panel-actions">
+        <button type="submit" class="btn btn-primary"><%= icon(:check) %><span>Save settings</span></button>
+      </div>
+    <% end %>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2 class="panel-title">Labels <span class="panel-count"><%= @account.allowed_labels.size %></span></h2>
+      <p class="panel-sub">The taxonomy the model may apply.</p>
+    </div>
+    <ul class="taxonomy-list">
+      <% Array(taxonomy["labels"]).each do |label| %>
+        <li class="taxonomy-row">
+          <span class="label-pill"><%= icon(:tag, size: 12) %><%= label["name"] %></span>
+          <span class="taxonomy-desc"><%= label["description"] %></span>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+
+  <% rules = Array(taxonomy["routing_rules"]) %>
+  <% if rules.any? %>
+    <section class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">Routing rules <span class="panel-count"><%= rules.size %></span></h2>
+        <p class="panel-sub">Plain-language instructions given to the model.</p>
+      </div>
+      <ol class="rule-list">
+        <% rules.each do |rule| %>
+          <li><%= rule %></li>
+        <% end %>
+      </ol>
+    </section>
+  <% end %>
+
+  <details class="panel panel-collapsible">
+    <summary class="panel-head panel-summary">
+      <div>
+        <h2 class="panel-title">Edit taxonomy YAML</h2>
+        <p class="panel-sub">Advanced: edit labels and routing rules directly.</p>
+      </div>
+      <%= icon(:chevron_down, size: 18, css: "chevron") %>
+    </summary>
+    <%= form_with url: email_account_path(@account), method: :patch, local: true, class: "yaml-form" do |f| %>
+      <textarea name="taxonomy_yaml" rows="18" class="input code-input" spellcheck="false"><%= taxonomy.to_yaml %></textarea>
+      <%= f.submit "Save taxonomy", class: "btn btn-primary" %>
+    <% end %>
+  </details>
+</div>

@@ -1,0 +1,43 @@
+<% content_for :title, "#{@collection[:title]} · Carnelian" %>
+<header class="command-header">
+  <div>
+    <p class="eyebrow">Collection</p>
+    <h1 class="command-title"><%= @collection[:title] %></h1>
+    <p class="command-subtitle"><%= @collection[:description] %></p>
+  </div>
+  <div class="collection-stat"><strong><%= @unread_count %></strong><span>unread</span></div>
+</header>
+
+<% if @records.any? %>
+  <% @records.group_by { |record| (record.email_message.received_at || record.created_at).to_date }.each do |date, records| %>
+    <section class="date-group">
+      <h2 class="date-heading"><%= date == Date.current ? "Today" : date.strftime("%A, %b %-d") %></h2>
+      <div class="collection-list">
+        <% records.each do |record| %>
+          <% message = record.email_message %>
+          <article class="collection-row <%= 'is-unread' if message.remote_labels_data.include?('UNREAD') %>">
+            <%= sender_avatar(message.sender) %>
+            <%= link_to email_message_path(message), class: "collection-row-main" do %>
+              <strong><%= sender_name(message.sender) %></strong>
+              <span class="collection-subject"><%= message.subject %></span>
+              <span class="collection-summary"><%= plain_preview(record.summary.presence || message.snippet) %></span>
+            <% end %>
+            <div class="collection-row-meta">
+              <time><%= short_time_ago(message.received_at) %></time>
+              <%= button_to route_triage_record_path(record), method: :post,
+                    params: { destination: "focus", category: "important", action_required: true, train: true },
+                    class: "btn btn-ghost btn-sm" do %>
+                Focus
+              <% end %>
+            </div>
+          </article>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+<% else %>
+  <div class="calm-state calm-state-large">
+    <span class="calm-icon"><%= icon(:circle_check, size: 28) %></span>
+    <div><h2>Nothing here yet</h2><p>Carnelian will quietly collect matching mail here.</p></div>
+  </div>
+<% end %>

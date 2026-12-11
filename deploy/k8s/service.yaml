@@ -1,0 +1,21 @@
+# ClusterIP only — Tailscale Operator L7 Ingress exposes the tailnet. No public
+# Ingress / LB / Funnel. Do not re-add L3 expose annotations: the MagicDNS
+# hostname carnelian-mcp is owned by deploy/k8s/ingress.yaml.
+apiVersion: v1
+kind: Service
+metadata:
+  name: carnelian-mcp
+  namespace: carnelian
+  labels:
+    app.kubernetes.io/name: carnelian
+    app.kubernetes.io/component: mcp
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: carnelian
+    app.kubernetes.io/component: web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP

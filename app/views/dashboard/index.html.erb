@@ -1,0 +1,92 @@
+<% content_for :title, "Home · Carnelian" %>
+<% content_for :main_class, "main-dashboard" %>
+<% account_params = @current_account ? { account_id: @current_account.id } : {} %>
+
+<header class="command-header dashboard-hero">
+  <div class="hero-copy">
+    <div class="hero-date"><%= icon(:sun, size: 14) %><%= Time.current.strftime("%A, %B %-d") %></div>
+    <h1 class="command-title">What needs your attention</h1>
+    <p class="command-subtitle">
+      <% if @current_account %>
+        <strong><%= @current_account.name %></strong> · Last synced <%= short_time_ago(@current_account.last_synced_at) %>
+      <% else %>
+        Your calm command center across <%= pluralize(@accounts.size, "connected inbox") %>.
+      <% end %>
+    </p>
+  </div>
+  <div class="page-actions">
+    <%= button_to (@current_account ? sync_email_account_path(@current_account) : sync_all_email_accounts_path),
+          method: :post, class: "btn hero-sync", form_class: "sync-form" do %>
+      <%= icon(:refresh) %><span>Sync</span>
+    <% end %>
+  </div>
+</header>
+
+<section class="glance-grid" aria-label="Today at a glance">
+  <%= link_to processing_queue_path(account_params), class: "glance-card glance-attention" do %>
+    <span class="glance-icon"><%= icon(:tray, size: 18) %></span>
+    <span class="glance-content"><span class="glance-value"><%= @process_count %></span><span class="glance-label">To process</span></span>
+    <%= icon(:chevron_right, size: 15, css: "glance-arrow") %>
+  <% end %>
+  <%= link_to collection_path(:shipping, account_params), class: "glance-card" do %>
+    <span class="glance-icon glance-icon-blue"><%= icon(:truck, size: 18) %></span>
+    <span class="glance-content"><span class="glance-value"><%= @shipping_count %></span><span class="glance-label">Shipping</span></span>
+    <%= icon(:chevron_right, size: 15, css: "glance-arrow") %>
+  <% end %>
+  <%= link_to collection_path(:receipts, account_params), class: "glance-card" do %>
+    <span class="glance-icon glance-icon-green"><%= icon(:receipt, size: 18) %></span>
+    <span class="glance-content"><span class="glance-value"><%= @receipts_count %></span><span class="glance-label">Receipts</span></span>
+    <%= icon(:chevron_right, size: 15, css: "glance-arrow") %>
+  <% end %>
+  <%= link_to collection_path(:applications, account_params), class: "glance-card" do %>
+    <span class="glance-icon glance-icon-violet"><%= icon(:briefcase, size: 18) %></span>
+    <span class="glance-content"><span class="glance-value"><%= @applications_count %></span><span class="glance-label">Applications</span></span>
+    <%= icon(:chevron_right, size: 15, css: "glance-arrow") %>
+  <% end %>
+  <%= link_to collection_path(:briefing, account_params), class: "glance-card" do %>
+    <span class="glance-icon glance-icon-gold"><%= icon(:newspaper, size: 18) %></span>
+    <span class="glance-content"><span class="glance-value"><%= @briefing_count %></span><span class="glance-label">Briefing</span></span>
+    <%= icon(:chevron_right, size: 15, css: "glance-arrow") %>
+  <% end %>
+</section>
+
+<section class="command-section">
+  <div class="section-heading">
+    <span class="section-heading-icon"><%= icon(:sparkles, size: 17) %></span>
+    <div class="section-heading-copy">
+      <h2>Needs your attention</h2>
+      <p>Only mail with a clear action or meaningful interruption.</p>
+    </div>
+    <% if @actionable.any? %><span class="section-count"><%= @actionable.size %></span><% end %>
+  </div>
+
+  <% if @actionable.any? %>
+    <div class="action-stack">
+      <% @actionable.each do |record| %>
+        <%= render "dashboard/action_card", record: record %>
+      <% end %>
+    </div>
+  <% else %>
+    <div class="calm-state">
+      <span class="calm-icon"><%= icon(:circle_check, size: 24) %></span>
+      <div>
+        <h2>You’re caught up</h2>
+        <p>Nothing important is asking for your attention right now.</p>
+      </div>
+    </div>
+  <% end %>
+</section>
+
+<% if @up_next.any? %>
+  <section class="command-section">
+    <div class="section-heading">
+      <span class="section-heading-icon section-heading-icon-muted"><%= icon(:clock, size: 17) %></span>
+      <div class="section-heading-copy"><h2>Up next</h2><p>Snoozed items returning today.</p></div>
+    </div>
+    <div class="compact-stack">
+      <% @up_next.each do |record| %>
+        <%= render "dashboard/record_row", record: record, view_all: @current_account.nil?, show_reopen: true %>
+      <% end %>
+    </div>
+  </section>
+<% end %>

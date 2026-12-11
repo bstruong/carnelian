@@ -1,0 +1,38 @@
+<% message = record.email_message %>
+<article class="action-card" id="<%= dom_id(record) %>">
+  <div class="action-card-main">
+    <div class="action-card-header">
+      <%= sender_avatar(message.sender) %>
+      <div class="action-identity">
+        <strong><%= sender_name(message.sender) %></strong>
+        <span><%= record.email_account.name %> · <%= short_time_ago(message.received_at) %></span>
+      </div>
+      <%= urgency_badge(record.urgency) %>
+    </div>
+    <%= link_to email_message_path(message), class: "action-subject" do %>
+      <%= message.subject.presence || "(no subject)" %>
+    <% end %>
+    <p class="action-summary"><%= record.summary.presence || record.reasons_data.first %></p>
+    <% if record.action_items_data.any? %>
+      <div class="action-callout">
+        <%= icon(:list_checks, size: 16) %>
+        <span><%= record.action_items_data.first["task"] %></span>
+      </div>
+    <% end %>
+  </div>
+  <div class="action-card-actions">
+    <%= button_to done_triage_record_path(record), method: :post, class: "btn btn-primary" do %>
+      <%= icon(:check) %><span>Done</span>
+    <% end %>
+    <details class="dropdown">
+      <summary class="btn btn-secondary"><%= icon(:clock) %><span>Snooze</span></summary>
+      <div class="dropdown-panel snooze-menu">
+        <%= button_to "Tomorrow morning", snooze_triage_record_path(record),
+              method: :post, params: { duration: "tomorrow" }, class: "menu-action" %>
+        <%= button_to "Next week", snooze_triage_record_path(record),
+              method: :post, params: { duration: "next_week" }, class: "menu-action" %>
+      </div>
+    </details>
+    <%= link_to "Open", email_message_path(message), class: "btn btn-ghost" %>
+  </div>
+</article>
