@@ -271,6 +271,46 @@ namespace :email do
     puts "  artifact: #{result.artifact_path}"
   end
 
+  def resolve_email_account!(identifier)
+    account = if identifier.present?
+      EmailAccount.find_by(id: identifier) || EmailAccount.find_by(email: identifier)
+    else
+      EmailAccount.active.order(:id).first
+    end
+    abort "No email account found." unless account
+    account
+  end
+
+  desc "Dry-run legacy label remapping (8 labels). No Gmail mutations."
+  task :legacy_relabel_dry_run, [ :identifier ] => :environment do |_t, args|
+    account = resolve_email_account!(args[:identifier])
+    result = Carnelian::LegacyRelabelService.new(account).dry_run!
+    puts "Legacy relabel dry-run account ##{account.id}"
+    result.per_label.each { |k, v| puts "  #{k}: #{v}" }
+    puts "  artifact: #{result.artifact_path}"
+  end
+
+  desc "APPLY legacy relabel (ADD-only). Requires CONFIRM=relabel."
+  task :legacy_relabel_apply, [ :identifier ] => :environment do |_t, args|
+    abort "Refusing APPLY without CONFIRM=relabel" unless ENV["CONFIRM"].to_s == Carnelian::LegacyRelabelService::CONFIRM_TOKEN
+    account = resolve_email_account!(args[:identifier])
+    result = Carnelian::LegacyRelabelService.new(account).apply!(confirm: ENV["CONFIRM"])
+    puts "Legacy relabel APPLY account ##{account.id}"
+    puts "  added: #{result.added_count} skipped: #{result.skipped_count} failed: #{result.failed_count}"
+    puts "  artifact: #{result.artifact_path}"
+  end
+
+  desc "Verify legacy→flat mappings satisfied (Briefing⇒Digests). Exit 1 on gaps."
+  task :legacy_relabel_verify, [ :identifier ] => :environment do |_t, args|
+    account = resolve_email_account!(args[:identifier])
+    result = Carnelian::LegacyRelabelService.new(account).verify!
+    puts "Legacy relabel verify account ##{account.id}"
+    puts "  unmapped_required: #{result.unmapped_required_count}"
+    puts "  ok: #{result.ok}"
+    puts "  artifact: #{result.artifact_path}"
+    abort "Verification FAILED — unmapped_required=#{result.unmapped_required_count}" unless result.ok
+  end
+
   desc "Sync messages for an account: bin/rails email:sync[account_id_or_email,limit]"
   task :sync, [ :identifier, :limit ] => :environment do |_t, args|
     id_or_email = args[:identifier]
