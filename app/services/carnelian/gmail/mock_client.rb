@@ -4,6 +4,7 @@ module Carnelian
   module Gmail
     class MockClient
       attr_reader :account, :applied_labels_log, :missing_labels
+      attr_writer :label_name_by_id
 
       def initialize(account = nil)
         @account = account
@@ -118,12 +119,35 @@ module Carnelian
         ]
       end
 
+      # Default IDs mirror live Watchtower catalog shapes (Label_N for user labels).
+      def label_name_by_id
+        @label_name_by_id ||= {
+          "INBOX" => "INBOX",
+          "UNREAD" => "UNREAD",
+          "Label_1" => "Recruiters",
+          "Label_3" => "Applications",
+          "Label_4" => "Interviews",
+          "Label_8" => "Digests",
+          "Label_21" => "Focus",
+          "Label_22" => "Ops",
+          "Label_23" => "Briefing",
+          "Label_24" => "Ignore",
+          "Label_25" => "Hold",
+          "Label_26" => "People",
+          "Label_28" => "Shipping",
+          "Label_29" => "Events",
+          "Label_31" => "Security",
+          "Label_32" => "Receipts"
+        }
+      end
+
       def add_fixture(message_hash)
         @messages.unshift(message_hash)
       end
 
       def reset!
         @applied_labels_log.clear
+        @label_name_by_id = nil
         @messages = default_fixtures
       end
 

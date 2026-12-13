@@ -79,22 +79,38 @@ module Carnelian
       @client ||= @account.client
     end
 
+    def label_name_by_id
+      @label_name_by_id ||= gmail.label_name_by_id.transform_keys(&:to_s).transform_values(&:to_s)
+    end
+
+    def tokens_matching(name)
+      name = name.to_s
+      ids = label_name_by_id.select { |_id, n| n == name }.keys
+      [ name, *ids ]
+    end
+
+    def carries_label?(message, name)
+      tokens = Array(message.remote_labels_data).map(&:to_s)
+      tokens_matching(name).any? { |token| tokens.include?(token) }
+    end
+
     def scan_counts
       counts = ALLOWLIST.index_with { 0 }
       @account.email_messages.find_each do |message|
-        Array(message.remote_labels_data).each do |label|
-          counts[label] += 1 if counts.key?(label)
+        ALLOWLIST.each do |name|
+          counts[name] += 1 if carries_label?(message, name)
         end
       end
       counts
     end
 
     def strip_local_label!(name)
+      drop = tokens_matching(name)
       @account.email_messages.find_each do |message|
-        labels = Array(message.remote_labels_data)
-        next unless labels.include?(name)
+        labels = Array(message.remote_labels_data).map(&:to_s)
+        next unless drop.any? { |token| labels.include?(token) }
 
-        message.update!(remote_labels_data: labels - [ name ])
+        message.update!(remote_labels_data: labels - drop)
       end
     end
 
