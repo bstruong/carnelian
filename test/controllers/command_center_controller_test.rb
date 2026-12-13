@@ -25,7 +25,7 @@ class CommandCenterControllerTest < ActionDispatch::IntegrationTest
       params: { destination: "hold", category: "receipt", action_required: false, train: false }
     record.reload
     assert_equal "receipt", record.category
-    assert_includes record.applied_labels_data, "Receipts"
+    assert_empty record.applied_labels_data
     assert_equal TriageRecord::QUEUE_DONE, record.queue_state
     assert_not_nil record.resolved_at
     assert_equal 0, @account.triage_records.processing_queue.count
