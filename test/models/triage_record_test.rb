@@ -171,7 +171,8 @@ class TriageRecordTest < ActiveSupport::TestCase
       queue_state: TriageRecord::QUEUE_OPEN
     )
 
-    assert_equal [ new_hold.id, old_hold.id ], TriageRecord.processing_queue.pluck(:id)
+    # Suspect/Security stays ahead of hold mail; hold rows order by received_at.
+    assert_equal [ @record.id, new_hold.id, old_hold.id ], TriageRecord.processing_queue.pluck(:id)
   end
 
   test "processing_queue keeps Suspect ahead of newer non-suspect mail" do
