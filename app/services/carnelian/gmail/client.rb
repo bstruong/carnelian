@@ -143,6 +143,19 @@ module Carnelian
         Array(res.labels).map(&:name)
       end
 
+      # Gmail message labelIds are opaque (Label_N). Map id → exact name for
+      # catalog scans that store either form in remote_labels_data.
+      def label_name_by_id
+        res = @service.list_user_labels("me")
+        Array(res.labels).each_with_object({}) do |lbl, map|
+          id = lbl.id.to_s
+          name = lbl.name.to_s
+          next if id.blank? || name.blank?
+
+          map[id] = name
+        end
+      end
+
       # Public full-message fetch for lead body hydration / audits.
       def fetch_full_message(remote_id)
         fetch_message(remote_id)

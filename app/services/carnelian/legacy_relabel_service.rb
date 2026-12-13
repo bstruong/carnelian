@@ -5,6 +5,7 @@ require "json"
 module Carnelian
   # Remap the 8 legacy Carnelian Gmail labels (L4/PR8). APPLY is ADD-only.
   # Applications is live — not in LEGACY.
+  # Catalog tokens may be names or Gmail Label_* ids — resolve via label_name_by_id.
   class LegacyRelabelService
     CONFIRM_TOKEN = "relabel"
     BATCH_SIZE = 50
@@ -49,7 +50,7 @@ module Carnelian
         counts[legacy] = messages.size
         next if target.nil?
 
-        needing = messages.reject { |m| Array(m.remote_labels_data).include?(target) }
+        needing = messages.reject { |m| carries_label?(m, target) }
         skipped += messages.size - needing.size
         needing.each_slice(batch_size) do |batch|
           begin
@@ -86,7 +87,7 @@ module Carnelian
         next if target.nil?
 
         messages_with_label(legacy).each do |message|
-          next if Array(message.remote_labels_data).include?(target)
+          next if carries_label?(message, target)
 
           missing << { remote_id: message.remote_id, legacy: legacy, required: target }
         end
@@ -104,6 +105,18 @@ module Carnelian
       @client ||= @account.client
     end
 
+    def label_name_by_id
+      @label_name_by_id ||= gmail.label_name_by_id.transform_keys(&:to_s).transform_values(&:to_s)
+    end
+
+    def carries_label?(message, name)
+      name = name.to_s
+      tokens = Array(message.remote_labels_data).map(&:to_s)
+      return true if tokens.include?(name)
+
+      tokens.any? { |token| label_name_by_id[token] == name }
+    end
+
     def blank_result(counts, samples, path)
       Result.new(per_label: counts, sample_remote_ids: samples, artifact_path: path,
         added_count: 0, skipped_count: 0, failed_count: 0, failures: [],
@@ -114,9 +127,8 @@ module Carnelian
       counts = Carnelian::GmailLabels::LEGACY.index_with { 0 }
       samples = Hash.new { |h, k| h[k] = [] }
       @account.email_messages.find_each do |message|
-        labels = Array(message.remote_labels_data)
         RELABEL_MAP.each_key do |legacy|
-          next unless labels.include?(legacy)
+          next unless carries_label?(message, legacy)
 
           counts[legacy] += 1
           samples[legacy] << message.remote_id if samples[legacy].size < 5
@@ -128,7 +140,7 @@ module Carnelian
     def messages_with_label(legacy)
       rows = []
       @account.email_messages.find_each do |message|
-        rows << message if Array(message.remote_labels_data).include?(legacy)
+        rows << message if carries_label?(message, legacy)
       end
       rows
     end
@@ -146,7 +158,7 @@ module Carnelian
 
     def mute_ignore_triage!
       @account.email_messages.find_each do |message|
-        next unless Array(message.remote_labels_data).include?("Ignore")
+        next unless carries_label?(message, "Ignore")
         triage = message.triage_record
         next unless triage
         triage.update!(destination: "mute", category: nil) unless triage.destination == "mute" && triage.category.nil?
