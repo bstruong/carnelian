@@ -42,17 +42,7 @@
     <%= form_with url: email_account_path(@account), method: :patch, local: true, class: "settings-form" do %>
       <dl class="setting-list">
         <div class="setting-row">
-          <dt>Auto-defer Hold / Briefing<span>Remove Hold and Briefing mail from Inbox automatically</span></dt>
-          <dd>
-            <label class="toggle">
-              <input type="hidden" name="settings[auto_archive_p4]" value="0">
-              <input type="checkbox" name="settings[auto_archive_p4]" value="1" <%= "checked" if settings["auto_archive_p4"] %>>
-              <span class="toggle-ui"></span>
-            </label>
-          </dd>
-        </div>
-        <div class="setting-row">
-          <dt>Auto-route Suspect<span>Apply Suspect and leave Inbox without review</span></dt>
+          <dt>Auto-route Suspect<span>Apply Suspect label without review (mail stays in Inbox)</span></dt>
           <dd>
             <label class="toggle">
               <input type="hidden" name="settings[auto_quarantine_phishing]" value="0">

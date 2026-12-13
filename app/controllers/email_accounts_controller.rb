@@ -73,6 +73,7 @@ class EmailAccountsController < ApplicationController
 
     if params[:settings].present?
       merged = @account.settings_data.merge(settings_params)
+      merged.delete("auto_archive_p4") # label-only: setting retired
       @account.settings_data = merged
     end
 
@@ -100,7 +101,6 @@ class EmailAccountsController < ApplicationController
 
   def settings_params
     raw = params.require(:settings).permit(
-      :auto_archive_p4,
       :auto_quarantine_phishing,
       :notify_on_p1,
       :notify_on_uncertain,
@@ -114,7 +114,6 @@ class EmailAccountsController < ApplicationController
     ).to_h
 
     {
-      "auto_archive_p4" => cast_bool(raw["auto_archive_p4"]),
       "auto_quarantine_phishing" => cast_bool(raw["auto_quarantine_phishing"]),
       "notify_on_p1" => cast_bool(raw["notify_on_p1"]),
       "notify_on_uncertain" => cast_bool(raw["notify_on_uncertain"]),
