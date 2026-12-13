@@ -4,27 +4,36 @@ require "test_helper"
 
 class LegacyLabelDeleteServiceTest < ActiveSupport::TestCase
   setup do
+    Carnelian::Gmail::Factory.reset_mock!
     @account = EmailAccount.create!(name: "DeleteGate", email: "deletegate@example.com")
     @dir = Rails.root.join("tmp/carnelian-artifacts-test-#{SecureRandom.hex(4)}")
+    @client = Carnelian::Gmail::Factory.for(@account)
   end
 
   teardown { FileUtils.rm_rf(@dir) if @dir && Dir.exist?(@dir) }
 
-  test "dry_run reports empty vs nonempty legacy labels and delete stays gated" do
-    EmailMessage.create!(
+  test "delete requires confirm, verify, and only allowlisted labels" do
+    briefing = EmailMessage.create!(
       email_account: @account, remote_id: "del-1", sender: "a@example.com",
-      subject: "x", remote_labels_data: [ "Focus", "INBOX" ]
+      subject: "x", remote_labels_data: [ "Briefing", "Digests", "INBOX", "UNREAD" ]
+    )
+    EmailMessage.create!(
+      email_account: @account, remote_id: "del-2", sender: "b@example.com",
+      subject: "y", remote_labels_data: [ "Focus", "INBOX" ]
     )
 
-    result = Carnelian::LegacyLabelDeleteService.new(@account).dry_run!(artifact_dir: @dir)
-    assert_includes result.nonempty_labels, "Focus"
-    assert_includes result.empty_labels, "Receipts"
-    assert_equal 8, result.counts.size
-    refute_includes Carnelian::LegacyLabelDeleteService::ALLOWLIST, "Applications"
+    service = Carnelian::LegacyLabelDeleteService.new(@account, client: @client)
+    assert_raises(ArgumentError) { service.delete!(confirm: "no", artifact_dir: @dir) }
 
-    service = Carnelian::LegacyLabelDeleteService.new(@account)
-    assert_raises(ArgumentError) { service.delete!(confirm: "no") }
-    err = assert_raises(RuntimeError) { service.delete!(confirm: "DELETE_LEGACY") }
-    assert_match(/gated/i, err.message)
+    result = service.delete!(confirm: "DELETE_LEGACY", artifact_dir: @dir)
+    assert_equal true, result.ok
+    assert_includes result.deleted, "Briefing"
+    assert_includes result.deleted, "Focus"
+    refute_includes result.deleted, "Applications"
+    refute_includes briefing.reload.remote_labels_data, "Briefing"
+    assert_includes briefing.remote_labels_data, "Digests"
+    assert_includes briefing.remote_labels_data, "INBOX"
+    assert_includes briefing.remote_labels_data, "UNREAD"
+    assert_includes @client.deleted_labels, "Briefing"
   end
 end
