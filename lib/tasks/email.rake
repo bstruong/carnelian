@@ -230,6 +230,26 @@ namespace :email do
     puts ("=" * 70) + "\n"
   end
 
+  desc "Dry-run INBOX restore for left_inbox=true (excludes Google security senders). No APPLY."
+  task :inbox_restore_dry_run, [ :identifier ] => :environment do |_t, args|
+    id_or_email = args[:identifier]
+    account = if id_or_email.present?
+      EmailAccount.find_by(id: id_or_email) || EmailAccount.find_by(email: id_or_email)
+    else
+      EmailAccount.active.order(:id).first
+    end
+    abort "No email account found." unless account
+
+    result = Carnelian::InboxRestoreService.new(account).dry_run!
+    puts "INBOX restore dry-run for account ##{account.id}"
+    puts "  candidates: #{result.candidate_count}"
+    puts "  excluded_google_security: #{result.excluded_google_security_count}"
+    puts "  already_inbox: #{result.already_inbox_count}"
+    puts "  sample_remote_ids: #{result.sample_remote_ids.join(', ')}"
+    puts "  artifact: #{result.artifact_path}"
+    puts "APPLY is hard-stopped — do not restore without Brian's explicit approval."
+  end
+
   desc "Sync messages for an account: bin/rails email:sync[account_id_or_email,limit]"
   task :sync, [ :identifier, :limit ] => :environment do |_t, args|
     id_or_email = args[:identifier]
