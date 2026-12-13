@@ -28,7 +28,7 @@ Rails.application.routes.draw do
     resources :analyze_chats, only: [ :create ], module: :opportunities
   end
   get "collections/:id", to: "collections#show", as: :collection,
-    constraints: { id: /briefing|receipts|shipping|applications/ }
+    constraints: { id: /interviews|recruiters|applications|digests|events|security|uncategorized|briefing|receipts|shipping/ }
 
   resources :email_accounts, only: [ :index, :show, :update ] do
     post :sync, on: :member

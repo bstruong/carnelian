@@ -31,19 +31,20 @@ class CommandCenterControllerTest < ActionDispatch::IntegrationTest
     assert_equal 0, @account.triage_records.processing_queue.count
   end
 
-  test "collections contain only their matching categories" do
-    receipt = create_record("receipt-1", category: "receipt", destination: "hold")
-    create_record("shipping-1", category: "shipping", destination: "hold")
+  test "filters contain only their matching six-flat categories" do
+    digest = create_record("digest-1", category: "Digests", destination: "briefing")
+    create_record("security-1", category: "Security", destination: "suspect")
 
-    get collection_path("receipts", account_id: @account.id)
+    get collection_path("digests", account_id: @account.id)
 
     assert_response :success
-    assert_select ".collection-subject", text: "receipt-1"
-    assert_select ".collection-subject", text: "shipping-1", count: 0
+    assert_select ".command-title", text: "Digests"
+    assert_select ".collection-subject", text: "digest-1"
+    assert_select ".collection-subject", text: "security-1", count: 0
 
-    get email_message_path(receipt.email_message)
+    get email_message_path(digest.email_message)
     assert_response :success
-    assert_select ".message-sheet h1", text: "receipt-1"
+    assert_select ".message-sheet h1", text: "digest-1"
   end
 
   private
