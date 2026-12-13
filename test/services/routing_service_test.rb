@@ -40,6 +40,21 @@ class RoutingServiceTest < ActiveSupport::TestCase
     assert_raises(ArgumentError) { @account.client.apply_labels(remote_id: @message.remote_id, add_labels: [], remove_labels: [ "UNREAD" ]) }
   end
 
+  test "client rejects protected label removals and soft-fails missing names" do
+    assert_raises(ArgumentError) do
+      @account.client.apply_labels(remote_id: @message.remote_id, add_labels: [], remove_labels: [ "Keep" ])
+    end
+
+    @account.client.apply_labels(
+      remote_id: @message.remote_id,
+      add_labels: [ "Digests", "DoesNotExistFlat" ],
+      remove_labels: []
+    )
+    log = @account.client.applied_labels_log.last
+    assert_equal [ "Digests" ], log[:add_labels]
+    assert_includes @account.client.missing_labels, "DoesNotExistFlat"
+  end
+
   test "normalizes legacy destination keys" do
     assert_equal "hold", @router.normalize_destination("later")
     assert_equal "briefing", @router.normalize_destination("news")

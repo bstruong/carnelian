@@ -9,10 +9,11 @@ module Carnelian
     class Client
       FORBIDDEN_REMOVE_LABELS = %w[INBOX UNREAD].freeze
 
-      attr_reader :account
+      attr_reader :account, :missing_labels
 
       def initialize(account)
         @account = account
+        @missing_labels = []
         @service = Google::Apis::GmailV1::GmailService.new
         @service.authorization = authorize_credentials!
       end
@@ -81,9 +82,14 @@ module Carnelian
           raise ArgumentError, "Carnelian must not remove Gmail system labels: #{forbidden.join(', ')}"
         end
 
-        label_map = ensure_labels_exist(add_labels)
-        add_ids = add_labels.map { |l| label_map[l] }.compact
-        remove_ids = remove_labels.map { |l| label_map[l] }.compact
+        protected = Array(remove_labels).map(&:to_s).select { |n| Carnelian::GmailLabels.protected_name?(n) }
+        if protected.any?
+          raise ArgumentError, "Carnelian must not remove protected labels: #{protected.join(', ')}"
+        end
+
+        label_map = resolve_labels(Array(add_labels) + Array(remove_labels))
+        add_ids = Array(add_labels).filter_map { |l| label_map[l.to_s] }
+        remove_ids = Array(remove_labels).filter_map { |l| label_map[l.to_s] }
 
         return true if add_ids.empty? && remove_ids.empty?
 
@@ -98,15 +104,6 @@ module Carnelian
       def get_labels
         res = @service.list_user_labels("me")
         Array(res.labels).map(&:name)
-      end
-
-      def create_label(name)
-        new_label = Google::Apis::GmailV1::Label.new(
-          name: name,
-          label_list_visibility: "labelShow",
-          message_list_visibility: "show"
-        )
-        @service.create_user_label("me", new_label)
       end
 
       # Public full-message fetch for lead body hydration / audits.
@@ -147,15 +144,18 @@ module Carnelian
         client
       end
 
-      def ensure_labels_exist(label_names)
+      # Exact-name resolve only — never create labels (L5). Missing names are
+      # skipped and recorded on +missing_labels+ for admin surfacing.
+      def resolve_labels(label_names)
         existing = @service.list_user_labels("me").labels || []
         map = existing.each_with_object({}) { |lbl, h| h[lbl.name] = lbl.id }
 
-        label_names.each do |name|
-          next if map[name]
-
-          created = create_label(name)
-          map[name] = created.id
+        @missing_labels = Array(label_names).map(&:to_s).uniq.reject { |name| map.key?(name) }
+        if @missing_labels.any?
+          Rails.logger.warn(
+            "[carnelian.gmail] Missing Gmail labels (not created): #{@missing_labels.join(', ')} " \
+            "account_id=#{account.id}"
+          )
         end
 
         map
