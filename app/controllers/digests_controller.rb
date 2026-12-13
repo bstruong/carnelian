@@ -51,12 +51,9 @@ class DigestsController < ApplicationController
     respond_digest_action("Moved to Suspect.")
   end
 
+  # Label-only: no longer clears Gmail UNREAD. UI removal follows in the next slice.
   def mark_read
-    message = find_digest_message(params[:email_message_id])
-    account = message.email_account
-    account.client.apply_labels(remote_id: message.remote_id, add_labels: [], remove_labels: [ "UNREAD" ])
-    message.update!(remote_labels_data: message.remote_labels_data - [ "UNREAD" ])
-    respond_digest_action("Marked as read.")
+    respond_digest_action("Mark read disabled — Carnelian no longer clears UNREAD.")
   end
 
   def bulk
@@ -70,17 +67,15 @@ class DigestsController < ApplicationController
         route_message!(message, "focus", train: false)
       when "quarantine"
         route_message!(message, "suspect", train: true)
-      when "mark_read"
-        message.email_account.client.apply_labels(
-          remote_id: message.remote_id, add_labels: [], remove_labels: [ "UNREAD" ]
-        )
-        message.update!(remote_labels_data: message.remote_labels_data - [ "UNREAD" ])
       when "train_inbox"
         route_message!(message, "focus", train: true)
+      when "mark_read"
+        # no-op: Carnelian no longer clears UNREAD
       end
     end
 
-    redirect_to digest_path(@digest), notice: "Applied #{action.humanize} to #{messages.size} messages."
+    notice = action == "mark_read" ? "Mark read disabled — UNREAD left unchanged." : "Applied #{action.humanize} to #{messages.size} messages."
+    redirect_to digest_path(@digest), notice: notice
   end
 
   private
@@ -104,12 +99,7 @@ class DigestsController < ApplicationController
       router = Carnelian::RoutingService.new(message.email_account)
       destination = router.normalize_destination(destination)
       labels = router.labels_for_destination(destination)
-      router.apply!(
-        message,
-        labels: labels,
-        leave_inbox: destination != "focus",
-        restore_inbox: destination == "focus"
-      )
+      router.apply!(message, labels: labels)
       SenderRule.upsert_for!(message.email_account, sender: message.sender, destination: destination, source: "correction") if train
     end
   end

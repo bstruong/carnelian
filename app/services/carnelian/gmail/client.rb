@@ -7,6 +7,8 @@ require "googleauth"
 module Carnelian
   module Gmail
     class Client
+      FORBIDDEN_REMOVE_LABELS = %w[INBOX UNREAD].freeze
+
       attr_reader :account
 
       def initialize(account)
@@ -74,6 +76,11 @@ module Carnelian
       end
 
       def apply_labels(remote_id:, add_labels: [], remove_labels: [])
+        forbidden = Array(remove_labels).map(&:to_s) & FORBIDDEN_REMOVE_LABELS
+        if forbidden.any?
+          raise ArgumentError, "Carnelian must not remove Gmail system labels: #{forbidden.join(', ')}"
+        end
+
         label_map = ensure_labels_exist(add_labels)
         add_ids = add_labels.map { |l| label_map[l] }.compact
         remove_ids = remove_labels.map { |l| label_map[l] }.compact

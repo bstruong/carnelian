@@ -62,9 +62,8 @@ class TriageRecordTest < ActiveSupport::TestCase
 
     assert_equal TriageRecord::STATUS_USER_CORRECTED, @record.status
     assert_equal "hold", @record.destination
-    assert @record.left_inbox
     assert_includes @record.applied_labels_data, "Hold"
-    assert_not_includes @message.reload.remote_labels_data, "INBOX"
+    assert_includes @message.reload.remote_labels_data, "INBOX"
     assert_equal TriageRecord::QUEUE_DONE, @record.queue_state
     assert_not_nil @record.resolved_at
 
@@ -102,8 +101,8 @@ class TriageRecordTest < ActiveSupport::TestCase
     @record.done!
     assert_equal TriageRecord::QUEUE_DONE, @record.queue_state
     assert_not_nil @record.resolved_at
-    assert_not_includes @message.reload.remote_labels_data, "INBOX"
-    assert_not_includes @message.remote_labels_data, "UNREAD"
+    assert_includes @message.reload.remote_labels_data, "INBOX"
+    assert_includes @message.remote_labels_data, "UNREAD"
   end
 
   test "actionable and processing_queue order newest received_at first" do

@@ -118,14 +118,7 @@ class TriageRecord < ApplicationRecord
   end
 
   def done!
-    email_account.client.apply_labels(
-      remote_id: email_message.remote_id,
-      add_labels: [],
-      remove_labels: [ "INBOX", "UNREAD" ]
-    )
-    email_message.update!(
-      remote_labels_data: email_message.remote_labels_data - [ "INBOX", "UNREAD" ]
-    )
+    # Queue-only: never archive or mark read in Gmail.
     update!(queue_state: QUEUE_DONE, resolved_at: Time.current, snoozed_until: nil)
   end
 

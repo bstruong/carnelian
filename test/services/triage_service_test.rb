@@ -57,7 +57,6 @@ class TriageServiceTest < ActiveSupport::TestCase
     assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
     assert_equal "hold", record.destination
     assert_includes record.applied_labels_data, "Receipts"
-    assert record.left_inbox
   end
 
   test "suppresses promotional mail even when it has list headers" do
@@ -70,14 +69,12 @@ class TriageServiceTest < ActiveSupport::TestCase
     assert_equal "P4", record.urgency
     assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
     assert_equal "mute", record.destination
-    assert record.left_inbox
     assert_includes record.applied_labels_data, "Ignore"
 
     applied_log = @account.client.applied_labels_log
-    assert applied_log.any? { |l|
-      l[:remote_id] == "msg-newsletter-promo-005" &&
-        l[:remove_labels].include?("INBOX")
-    }
+    promo = applied_log.find { |l| l[:remote_id] == "msg-newsletter-promo-005" }
+    assert_not_nil promo
+    assert_empty(promo[:remove_labels] & %w[INBOX UNREAD])
   end
 
   test "sender training rule bypasses heuristics and routes immediately" do
@@ -89,7 +86,6 @@ class TriageServiceTest < ActiveSupport::TestCase
     assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
     assert_equal "hold", record.destination
     assert_equal "deterministic", record.model_id
-    assert record.left_inbox
     assert_includes record.applied_labels_data, "Hold"
   end
 
@@ -112,7 +108,6 @@ class TriageServiceTest < ActiveSupport::TestCase
 
     assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
     assert_equal "suspect", record.destination
-    assert record.left_inbox
     assert_includes record.applied_labels_data, "Suspect"
   end
 

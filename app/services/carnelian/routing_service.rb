@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Carnelian
-  # Applies Gmail label mutations and decides when mail should leave INBOX.
+  # Applies Gmail taxonomy label mutations only — never removes INBOX/UNREAD.
   # Destinations use Carnelian-native Focus/Hold/Briefing/Suspect/Mute folders.
   class RoutingService
     DESTINATIONS = %w[focus hold briefing suspect mute].freeze
@@ -39,17 +39,13 @@ module Carnelian
       LEGACY_DESTINATION_MAP.fetch(key, key)
     end
 
+    # leave_inbox / restore_inbox are accepted for call-site compatibility but ignored:
+    # Carnelian never removes or restores INBOX here (label-only).
     def apply!(email_message, labels:, leave_inbox: false, restore_inbox: false)
       taxonomy_labels = Array(labels).compact.map(&:to_s).uniq
       gmail_add = taxonomy_labels.dup
       managed_labels = LABEL_FOR.values + SECONDARY_TAGS
       remove_labels = managed_labels - taxonomy_labels
-
-      if leave_inbox
-        remove_labels << "INBOX"
-      elsif restore_inbox
-        gmail_add = (gmail_add + [ "INBOX" ]).uniq
-      end
 
       account.client.apply_labels(
         remote_id: email_message.remote_id,
@@ -62,7 +58,6 @@ module Carnelian
         remote_labels_data: (current + gmail_add - remove_labels).uniq
       )
 
-      # Callers persist taxonomy labels only; INBOX restore is a routing side effect.
       { add_labels: taxonomy_labels, remove_labels: remove_labels }
     end
 
@@ -99,17 +94,6 @@ module Carnelian
     end
 
     def leave_inbox_for?(category:, urgency:, destination: nil)
-      settings = account.settings_data
-      category = category.to_s
-      urgency = urgency.to_s.upcase
-      destination = normalize_destination(destination || destination_for(category: category, urgency: urgency))
-
-      return false if destination == "focus"
-      return true if destination == "mute"
-      return true if destination == "suspect" && truthy?(settings["auto_quarantine_phishing"])
-      return true if %w[hold briefing].include?(destination) && truthy?(settings["auto_archive_p4"])
-      return true if urgency == "P4" && truthy?(settings["auto_archive_p4"]) && category != "phishing_threat"
-
       false
     end
 
@@ -120,12 +104,6 @@ module Carnelian
 
     def deferred_labels
       LABEL_FOR.fetch_values("hold", "briefing", "suspect", "mute")
-    end
-
-    private
-
-    def truthy?(value)
-      value == true || value.to_s == "true" || value.to_s == "1"
     end
   end
 end
