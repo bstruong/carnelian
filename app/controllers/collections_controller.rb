@@ -8,11 +8,7 @@ class CollectionsController < ApplicationController
     "digests" => { title: "Digests", scope: :digests, description: "Newsletters and job alerts." },
     "events" => { title: "Events", scope: :events, description: "Meetups, RSVPs, and calendar mail." },
     "security" => { title: "Security", scope: :security_mail, description: "Account security and phishing threats." },
-    "uncategorized" => { title: "Uncategorized", scope: :uncategorized, description: "Labeled none of the six flats; off Home." },
-    # Legacy glance aliases until dashboard glance remaps (PR5c).
-    "briefing" => { title: "Digests", scope: :digests, description: "Newsletters and job alerts." },
-    "receipts" => { title: "Receipts", scope: :receipts, description: "Purchases and payment confirmations." },
-    "shipping" => { title: "Shipping", scope: :shipping, description: "Packages, deliveries, and exceptions." }
+    "uncategorized" => { title: "Uncategorized", scope: :uncategorized, description: "Labeled none of the six flats; off Home." }
   }.freeze
 
   def show
