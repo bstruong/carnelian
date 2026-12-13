@@ -3,11 +3,12 @@
 module Carnelian
   module Gmail
     class MockClient
-      attr_reader :account, :applied_labels_log
+      attr_reader :account, :applied_labels_log, :missing_labels
 
       def initialize(account = nil)
         @account = account
         @applied_labels_log = []
+        @missing_labels = []
         @messages = default_fixtures
       end
 
@@ -45,10 +46,21 @@ module Carnelian
           raise ArgumentError, "Carnelian must not remove Gmail system labels: #{forbidden.join(', ')}"
         end
 
+        protected = Array(remove_labels).map(&:to_s).select { |n| Carnelian::GmailLabels.protected_name?(n) }
+        if protected.any?
+          raise ArgumentError, "Carnelian must not remove protected labels: #{protected.join(', ')}"
+        end
+
+        known = get_labels
+        requested = (Array(add_labels) + Array(remove_labels)).map(&:to_s).uniq
+        @missing_labels = requested.reject { |name| known.include?(name) }
+        resolved_add = Array(add_labels).map(&:to_s) - @missing_labels
+        resolved_remove = Array(remove_labels).map(&:to_s) - @missing_labels
+
         @applied_labels_log << {
           remote_id: remote_id,
-          add_labels: Array(add_labels),
-          remove_labels: Array(remove_labels),
+          add_labels: resolved_add,
+          remove_labels: resolved_remove,
           applied_at: Time.current
         }
 
@@ -56,7 +68,7 @@ module Carnelian
         msg = @messages.find { |m| m[:remote_id] == remote_id }
         if msg
           current = Array(msg[:remote_labels])
-          updated = (current + Array(add_labels) - Array(remove_labels)).uniq
+          updated = (current + resolved_add - resolved_remove).uniq
           msg[:remote_labels] = updated
         end
 
@@ -67,18 +79,17 @@ module Carnelian
         [
           "INBOX",
           "UNREAD",
+          "Employers",
+          "Keep",
+          "Keep/Offers-Contracts",
+          *Carnelian::GmailLabels::CATEGORIES,
+          *Carnelian::GmailLabels::LEGACY,
+          "Suspect",
+          "Money",
           "Action/P1-Urgent",
           "Action/P2-Pending",
           "Finance/Invoices",
-          "Homelab/Alerts",
-          "Focus",
-          "Hold",
-          "Briefing",
-          "Suspect",
-          "Ignore",
-          "Ops",
-          "Money",
-          "People"
+          "Homelab/Alerts"
         ]
       end
 
