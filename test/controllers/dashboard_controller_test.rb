@@ -59,4 +59,15 @@ class DashboardControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select ".action-subject", text: "Dashboard Test", count: 0
   end
+
+  test "glance links Digests Applications Security Uncategorized" do
+    get root_path(account_id: @account.id)
+    assert_response :success
+    assert_select ".glance-label", text: "Digests"
+    assert_select ".glance-label", text: "Applications"
+    assert_select ".glance-label", text: "Security"
+    assert_select ".glance-label", text: "Uncategorized"
+    assert_select ".glance-label", text: "Briefing", count: 0
+    assert_select ".glance-label", text: "Shipping", count: 0
+  end
 end

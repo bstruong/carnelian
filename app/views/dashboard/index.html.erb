@@ -28,24 +28,24 @@
     <span class="glance-content"><span class="glance-value"><%= @process_count %></span><span class="glance-label">To process</span></span>
     <%= icon(:chevron_right, size: 15, css: "glance-arrow") %>
   <% end %>
-  <%= link_to collection_path(:shipping, account_params), class: "glance-card" do %>
-    <span class="glance-icon glance-icon-blue"><%= icon(:truck, size: 18) %></span>
-    <span class="glance-content"><span class="glance-value"><%= @shipping_count %></span><span class="glance-label">Shipping</span></span>
-    <%= icon(:chevron_right, size: 15, css: "glance-arrow") %>
-  <% end %>
-  <%= link_to collection_path(:receipts, account_params), class: "glance-card" do %>
-    <span class="glance-icon glance-icon-green"><%= icon(:receipt, size: 18) %></span>
-    <span class="glance-content"><span class="glance-value"><%= @receipts_count %></span><span class="glance-label">Receipts</span></span>
-    <%= icon(:chevron_right, size: 15, css: "glance-arrow") %>
-  <% end %>
   <%= link_to collection_path(:applications, account_params), class: "glance-card" do %>
     <span class="glance-icon glance-icon-violet"><%= icon(:briefcase, size: 18) %></span>
     <span class="glance-content"><span class="glance-value"><%= @applications_count %></span><span class="glance-label">Applications</span></span>
     <%= icon(:chevron_right, size: 15, css: "glance-arrow") %>
   <% end %>
-  <%= link_to collection_path(:briefing, account_params), class: "glance-card" do %>
+  <%= link_to collection_path(:digests, account_params), class: "glance-card" do %>
     <span class="glance-icon glance-icon-gold"><%= icon(:newspaper, size: 18) %></span>
-    <span class="glance-content"><span class="glance-value"><%= @briefing_count %></span><span class="glance-label">Briefing</span></span>
+    <span class="glance-content"><span class="glance-value"><%= @digests_count %></span><span class="glance-label">Digests</span></span>
+    <%= icon(:chevron_right, size: 15, css: "glance-arrow") %>
+  <% end %>
+  <%= link_to collection_path(:security, account_params), class: "glance-card" do %>
+    <span class="glance-icon glance-icon-blue"><%= icon(:activity, size: 18) %></span>
+    <span class="glance-content"><span class="glance-value"><%= @security_count %></span><span class="glance-label">Security</span></span>
+    <%= icon(:chevron_right, size: 15, css: "glance-arrow") %>
+  <% end %>
+  <%= link_to collection_path(:uncategorized, account_params), class: "glance-card" do %>
+    <span class="glance-icon glance-icon-green"><%= icon(:tray, size: 18) %></span>
+    <span class="glance-content"><span class="glance-value"><%= @uncategorized_count %></span><span class="glance-label">Uncategorized</span></span>
     <%= icon(:chevron_right, size: 15, css: "glance-arrow") %>
   <% end %>
 </section>

@@ -12,9 +12,10 @@ class DashboardController < ApplicationController
       .where(snoozed_until: Time.current..Time.current.end_of_day)
       .includes(:email_message, :email_account).order(:snoozed_until).limit(5)
     @process_count = @scope.processing_queue.count
-    @briefing_count = @scope.briefings.where(created_at: Time.current.beginning_of_day..).count
-    @receipts_count = @scope.receipts.where(created_at: Time.current.beginning_of_day..).count
-    @shipping_count = @scope.shipping.where(created_at: Time.current.beginning_of_day..).count
-    @applications_count = @scope.applications.where(created_at: Time.current.beginning_of_day..).count
+    today = Time.current.beginning_of_day..
+    @digests_count = @scope.digests.where(created_at: today).count
+    @applications_count = @scope.applications.where(created_at: today).count
+    @security_count = @scope.security_mail.where(created_at: today).count
+    @uncategorized_count = @scope.uncategorized.where(created_at: today).count
   end
 end
