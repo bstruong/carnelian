@@ -110,7 +110,8 @@ class TriageRecordTest < ActiveSupport::TestCase
     @message.update!(received_at: 3.days.ago)
     @record.update!(
       status: TriageRecord::STATUS_AUTO_LABELED,
-      destination: "focus",
+      category: "Security",
+      destination: "suspect",
       action_required: true,
       queue_state: TriageRecord::QUEUE_OPEN,
       rank_score: 10
@@ -125,7 +126,7 @@ class TriageRecordTest < ActiveSupport::TestCase
     newer = TriageRecord.create!(
       email_account: @account,
       email_message: newer_msg,
-      category: "important",
+      category: "Interviews",
       urgency: "P2",
       confidence: 0.9,
       action_required: true,

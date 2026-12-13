@@ -9,14 +9,15 @@ class DashboardControllerTest < ActionDispatch::IntegrationTest
     @record = TriageRecord.create!(
       email_account: @account,
       email_message: @msg,
-      category: "ops",
+      category: "Security",
       urgency: "P1",
       confidence: 0.99,
       action_required: true,
       summary: "Critical failure",
-      suggested_labels_data: ["Action/P1-Urgent"],
+      suggested_labels_data: [ "Security" ],
       status: TriageRecord::STATUS_PENDING_APPROVAL,
-      destination: "focus"
+      destination: "suspect",
+      queue_state: TriageRecord::QUEUE_OPEN
     )
   end
 
@@ -42,12 +43,20 @@ class DashboardControllerTest < ActionDispatch::IntegrationTest
       category: "promotion",
       destination: "mute",
       queue_state: TriageRecord::QUEUE_DONE,
-      applied_labels_data: [ "Ignore" ]
+      applied_labels_data: []
     )
 
     get root_path(account_id: @account.id)
     assert_response :success
     assert_select ".action-subject", text: "Dashboard Test", count: 0
     assert_select ".calm-state"
+  end
+
+  test "Home omits action_required uncategorized mail" do
+    @record.update!(category: "ops", destination: "focus", action_required: true, queue_state: TriageRecord::QUEUE_OPEN)
+
+    get root_path(account_id: @account.id)
+    assert_response :success
+    assert_select ".action-subject", text: "Dashboard Test", count: 0
   end
 end
