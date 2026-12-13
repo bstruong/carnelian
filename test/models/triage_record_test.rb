@@ -110,7 +110,8 @@ class TriageRecordTest < ActiveSupport::TestCase
     @message.update!(received_at: 3.days.ago)
     @record.update!(
       status: TriageRecord::STATUS_AUTO_LABELED,
-      destination: "focus",
+      category: "Security",
+      destination: "suspect",
       action_required: true,
       queue_state: TriageRecord::QUEUE_OPEN,
       rank_score: 10
@@ -125,7 +126,7 @@ class TriageRecordTest < ActiveSupport::TestCase
     newer = TriageRecord.create!(
       email_account: @account,
       email_message: newer_msg,
-      category: "important",
+      category: "Interviews",
       urgency: "P2",
       confidence: 0.9,
       action_required: true,
@@ -170,7 +171,8 @@ class TriageRecordTest < ActiveSupport::TestCase
       queue_state: TriageRecord::QUEUE_OPEN
     )
 
-    assert_equal [ new_hold.id, old_hold.id ], TriageRecord.processing_queue.pluck(:id)
+    # Suspect/Security stays ahead of hold mail; hold rows order by received_at.
+    assert_equal [ @record.id, new_hold.id, old_hold.id ], TriageRecord.processing_queue.pluck(:id)
   end
 
   test "processing_queue keeps Suspect ahead of newer non-suspect mail" do

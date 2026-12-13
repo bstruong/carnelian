@@ -14,7 +14,7 @@ class CommandCentersTest < ApplicationSystemTestCase
     TriageRecord.create!(
       email_account: @account,
       email_message: message,
-      category: "actionable",
+      category: "Interviews",
       urgency: "P2",
       confidence: 0.9,
       action_required: true,

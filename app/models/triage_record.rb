@@ -44,9 +44,11 @@ class TriageRecord < ApplicationRecord
   scope :deferred, -> {
     where(left_inbox: true).where(destination: Carnelian::RoutingService::DIGEST_DESTINATIONS)
   }
-  # Inbox Focus: newest mail first (received_at), stable id tie-break.
+  # Home (L9): open + action_required + one of the six flat categories + not muted.
   scope :actionable, -> {
-    where(destination: "focus", action_required: true, queue_state: QUEUE_OPEN)
+    where(action_required: true, queue_state: QUEUE_OPEN)
+      .where(category: Carnelian::GmailLabels::CATEGORIES)
+      .where.not(destination: "mute")
       .joins(:email_message)
       .order(Arel.sql("email_messages.received_at DESC"), Arel.sql("email_messages.id DESC"))
   }
@@ -59,10 +61,15 @@ class TriageRecord < ApplicationRecord
       .order(Arel.sql("CASE WHEN triage_records.destination = 'suspect' THEN 0 ELSE 1 END"),
         Arel.sql("email_messages.received_at DESC"), Arel.sql("email_messages.id DESC"))
   }
-  scope :briefings, -> { where(category: "newsletter", destination: "briefing") }
+  scope :briefings, -> { where(category: [ "Digests", "newsletter" ], destination: "briefing") }
   scope :receipts, -> { where(category: "receipt") }
   scope :shipping, -> { where(category: "shipping") }
-  scope :applications, -> { where(category: "application") }
+  scope :applications, -> { where(category: [ "Applications", "application" ]) }
+  scope :uncategorized, -> {
+    where(category: [ nil, "" ]).or(where.not(category: Carnelian::GmailLabels::CATEGORIES))
+      .where.not(destination: "mute")
+      .where.not(category: %w[promotion spam])
+  }
   scope :snoozed_due, -> {
     where(queue_state: QUEUE_SNOOZED).where(snoozed_until: ..Time.current)
   }
