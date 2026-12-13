@@ -56,7 +56,7 @@ class TriageServiceTest < ActiveSupport::TestCase
     assert_equal "receipt", record.category
     assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
     assert_equal "hold", record.destination
-    assert_includes record.applied_labels_data, "Receipts"
+    assert_empty record.applied_labels_data
   end
 
   test "suppresses promotional mail even when it has list headers" do
@@ -69,7 +69,7 @@ class TriageServiceTest < ActiveSupport::TestCase
     assert_equal "P4", record.urgency
     assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
     assert_equal "mute", record.destination
-    assert_includes record.applied_labels_data, "Ignore"
+    assert_empty record.applied_labels_data
 
     applied_log = @account.client.applied_labels_log
     promo = applied_log.find { |l| l[:remote_id] == "msg-newsletter-promo-005" }
@@ -86,7 +86,7 @@ class TriageServiceTest < ActiveSupport::TestCase
     assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
     assert_equal "hold", record.destination
     assert_equal "deterministic", record.model_id
-    assert_includes record.applied_labels_data, "Hold"
+    assert_empty record.applied_labels_data
   end
 
   test "skips ntfy when notify_on_p1 is disabled" do
@@ -108,7 +108,7 @@ class TriageServiceTest < ActiveSupport::TestCase
 
     assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
     assert_equal "suspect", record.destination
-    assert_includes record.applied_labels_data, "Suspect"
+    assert_includes record.applied_labels_data, "Security"
   end
 
   test "records sender stats on triage" do

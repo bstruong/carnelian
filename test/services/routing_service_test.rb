@@ -17,12 +17,12 @@ class RoutingServiceTest < ActiveSupport::TestCase
   end
 
   test "apply never removes INBOX or UNREAD" do
-    result = @router.apply!(@message, labels: [ "Briefing" ])
+    result = @router.apply!(@message, labels: [ "Digests" ])
 
-    assert_equal [ "Briefing" ], result[:add_labels]
+    assert_equal [ "Digests" ], result[:add_labels]
     assert_empty(result[:remove_labels] & %w[INBOX UNREAD])
-    assert_not_includes result[:remove_labels], "Briefing"
-    assert_equal [ "Briefing", "INBOX", "UNREAD" ], @message.reload.remote_labels_data.sort
+    assert_not_includes result[:remove_labels], "Digests"
+    assert_equal [ "Digests", "INBOX", "UNREAD" ], @message.reload.remote_labels_data.sort
 
     log = @account.client.applied_labels_log.last
     assert_empty(log[:remove_labels] & %w[INBOX UNREAD])
@@ -33,6 +33,13 @@ class RoutingServiceTest < ActiveSupport::TestCase
     assert_equal "suspect", @router.destination_for(category: "phishing_threat", urgency: "P1")
     assert_equal "hold", @router.destination_for(category: "general", urgency: "P4")
     assert_equal "focus", @router.destination_for(category: "production_alert", urgency: "P1")
+  end
+
+  test "labels_for_destination emits six-flat names and mute applies none" do
+    assert_equal [ "Digests" ], @router.labels_for_destination("briefing", suggested: [ "Briefing" ])
+    assert_equal [ "Security" ], @router.labels_for_destination("suspect", suggested: [ "Suspect" ])
+    assert_empty @router.labels_for_destination("mute", suggested: [ "Ignore" ])
+    assert_empty @router.labels_for_destination("focus", suggested: [ "Focus", "People" ])
   end
 
   test "client rejects INBOX or UNREAD removals" do

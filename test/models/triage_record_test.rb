@@ -29,7 +29,7 @@ class TriageRecordTest < ActiveSupport::TestCase
     @record.approve!
 
     assert_equal TriageRecord::STATUS_APPROVED, @record.status
-    assert_includes @record.applied_labels_data, "Focus"
+    assert_empty @record.applied_labels_data
     assert_not_nil @record.reviewed_at
     assert_equal "focus", @record.destination
     assert_not @record.left_inbox
@@ -48,11 +48,11 @@ class TriageRecordTest < ActiveSupport::TestCase
   end
 
   test "correcting record applies custom labels and records feedback" do
-    @record.correct!(new_labels: [ "Ops" ], feedback: "Demoted from P1")
+    @record.correct!(new_labels: [ "Digests" ], feedback: "Moved to Digests")
 
     assert_equal TriageRecord::STATUS_USER_CORRECTED, @record.status
-    assert_equal [ "Ops" ], @record.applied_labels_data
-    assert_equal "Demoted from P1", @record.user_feedback
+    assert_equal [ "Digests" ], @record.applied_labels_data
+    assert_equal "Moved to Digests", @record.user_feedback
   end
 
   test "route_to defers mail to Hold and trains sender" do
@@ -63,7 +63,7 @@ class TriageRecordTest < ActiveSupport::TestCase
     assert_equal TriageRecord::STATUS_USER_CORRECTED, @record.status
     assert_equal "hold", @record.destination
     assert_not @record.left_inbox
-    assert_includes @record.applied_labels_data, "Hold"
+    assert_empty @record.applied_labels_data
     assert_includes @message.reload.remote_labels_data, "INBOX"
     assert_equal TriageRecord::QUEUE_DONE, @record.queue_state
     assert_not_nil @record.resolved_at
