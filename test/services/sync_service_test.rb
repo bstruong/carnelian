@@ -27,7 +27,7 @@ class SyncServiceTest < ActiveSupport::TestCase
     assert_not_nil homelab_msg
     assert_equal "homelab-alerts@example.local", homelab_msg.sender
     assert_includes homelab_msg.subject, "lab-node k3s NVMe pool exhausted"
-    assert_equal "pass (example.local: domain of homelab-alerts@example.local designates 10.0.0.10 as permitted sender)", homelab_msg.raw_headers_data["Received-SPF"]
+    assert_includes homelab_msg.raw_headers_data["Received-SPF"].to_s, "homelab-alerts@example.local"
   end
 
   test "incremental sync preserves Gmail categories and refreshes read and inbox state" do

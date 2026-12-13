@@ -69,10 +69,13 @@ class DigestsController < ApplicationController
         route_message!(message, "suspect", train: true)
       when "train_inbox"
         route_message!(message, "focus", train: true)
+      when "mark_read"
+        # no-op: Carnelian no longer clears UNREAD
       end
     end
 
-    redirect_to digest_path(@digest), notice: "Applied #{action.humanize} to #{messages.size} messages."
+    notice = action == "mark_read" ? "Mark read disabled — UNREAD left unchanged." : "Applied #{action.humanize} to #{messages.size} messages."
+    redirect_to digest_path(@digest), notice: notice
   end
 
   private

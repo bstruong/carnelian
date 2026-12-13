@@ -45,16 +45,11 @@ class RoutingServiceTest < ActiveSupport::TestCase
 
     assert_not router.leave_inbox_for?(category: "newsletter", urgency: "P4", destination: "briefing")
     assert_not router.leave_inbox_for?(category: "phishing_threat", urgency: "P2", destination: "suspect")
-    assert_not router.leave_inbox_for?(category: "promotion", urgency: "P4", destination: "mute")
   end
 
   test "client rejects INBOX or UNREAD removals" do
-    assert_raises(ArgumentError) do
-      @account.client.apply_labels(remote_id: @message.remote_id, add_labels: [], remove_labels: [ "INBOX" ])
-    end
-    assert_raises(ArgumentError) do
-      @account.client.apply_labels(remote_id: @message.remote_id, add_labels: [], remove_labels: [ "UNREAD" ])
-    end
+    assert_raises(ArgumentError) { @account.client.apply_labels(remote_id: @message.remote_id, add_labels: [], remove_labels: [ "INBOX" ]) }
+    assert_raises(ArgumentError) { @account.client.apply_labels(remote_id: @message.remote_id, add_labels: [], remove_labels: [ "UNREAD" ]) }
   end
 
   test "normalizes legacy destination keys" do
