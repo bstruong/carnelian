@@ -3,7 +3,7 @@
 module Carnelian
   # Deterministic rank → route, then optional async LLM enrichment.
   class TriageService
-    CLASSIFICATION_VERSION = "v8"
+    CLASSIFICATION_VERSION = "v9"
 
     attr_reader :email_message, :account
 

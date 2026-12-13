@@ -7,7 +7,7 @@ class DeterministicRankerTest < ActiveSupport::TestCase
     @account = EmailAccount.create!(name: "Ranker", email: "ranker@example.com")
   end
 
-  test "list-unsubscribe routes to briefing" do
+  test "list-unsubscribe routes to Digests" do
     msg = EmailMessage.create!(
       email_account: @account,
       remote_id: "r-brief",
@@ -18,6 +18,9 @@ class DeterministicRankerTest < ActiveSupport::TestCase
 
     decision = Carnelian::DeterministicRanker.new(msg).rank
     assert_equal "briefing", decision.destination
+    assert_equal "Digests", decision.category
+    assert_includes decision.suggested_labels, "Digests"
+    assert_not decision.action_required
   end
 
   test "spf-fail phishing heuristics route to suspect" do
@@ -205,15 +208,18 @@ class DeterministicRankerTest < ActiveSupport::TestCase
 
     linkedin_decision = Carnelian::DeterministicRanker.new(linkedin).rank
     indeed_decision = Carnelian::DeterministicRanker.new(indeed).rank
-    assert_equal "spam", linkedin_decision.category
-    assert_equal "mute", linkedin_decision.destination
-    assert_equal "spam", indeed_decision.category
-    assert_equal "mute", indeed_decision.destination
+    assert_equal "Digests", linkedin_decision.category
+    assert_equal "briefing", linkedin_decision.destination
+    assert_not linkedin_decision.action_required
+    assert_equal "Digests", indeed_decision.category
+    assert_equal "briefing", indeed_decision.destination
 
     [ clera, builtin, wellfound ].each do |msg|
       decision = Carnelian::DeterministicRanker.new(msg).rank
-      assert_equal "spam", decision.category, msg.sender
-      assert_equal "mute", decision.destination, msg.sender
+      assert_equal "Digests", decision.category, msg.sender
+      assert_equal "briefing", decision.destination, msg.sender
+      assert_not decision.action_required, msg.sender
+      assert_includes decision.suggested_labels, "Digests", msg.sender
     end
   end
 
@@ -238,12 +244,12 @@ class DeterministicRankerTest < ActiveSupport::TestCase
 
     greenhouse_decision = Carnelian::DeterministicRanker.new(greenhouse).rank
     assert_equal "hold", greenhouse_decision.destination
-    assert_equal "application", greenhouse_decision.category
+    assert_equal "Applications", greenhouse_decision.category
     assert_includes greenhouse_decision.suggested_labels, "Applications"
     assert_not greenhouse_decision.action_required
 
     generic_decision = Carnelian::DeterministicRanker.new(generic).rank
-    assert_equal "application", generic_decision.category
+    assert_equal "Applications", generic_decision.category
     assert_equal "hold", generic_decision.destination
   end
 
@@ -257,7 +263,7 @@ class DeterministicRankerTest < ActiveSupport::TestCase
     )
 
     decision = Carnelian::DeterministicRanker.new(msg).rank
-    assert_equal "application", decision.category
+    assert_equal "Applications", decision.category
     assert_equal "hold", decision.destination
   end
 
@@ -374,8 +380,9 @@ class DeterministicRankerTest < ActiveSupport::TestCase
     )
     decision = Carnelian::DeterministicRanker.new(msg).rank
     assert_equal "hold", decision.destination
-    assert_equal "security", decision.category
+    assert_equal "Security", decision.category
     assert_not_equal "ops", decision.category
+    assert_includes decision.suggested_labels, "Security"
     refute_includes decision.suggested_labels, "Ops"
     assert_equal "P2", decision.urgency
   end
