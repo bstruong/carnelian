@@ -2,19 +2,37 @@
 
 module Carnelian
   # Applies Gmail taxonomy label mutations only — never removes INBOX/UNREAD.
-  # Destinations use Carnelian-native Focus/Hold/Briefing/Suspect/Mute folders.
+  # Destination keys stay focus/hold/briefing/suspect/mute for queue UX;
+  # Gmail labels are the six flat names (mute/focus/hold → no primary label).
   class RoutingService
     DESTINATIONS = %w[focus hold briefing suspect mute].freeze
 
     LABEL_FOR = {
-      "focus" => "Focus",
-      "hold" => "Hold",
-      "briefing" => "Briefing",
-      "suspect" => "Suspect",
-      "mute" => "Ignore"  # Gmail rejects reserved Mute/Muted
+      "focus" => nil,
+      "hold" => nil,
+      "briefing" => "Digests",
+      "suspect" => "Security",
+      "mute" => nil
     }.freeze
 
-    SECONDARY_TAGS = %w[Ops Money People Receipts Shipping Applications].freeze
+    # Remap legacy suggested labels until the ranker emits six-flat names.
+    LEGACY_LABEL_REMAP = {
+      "Briefing" => "Digests",
+      "Suspect" => "Security",
+      "Ignore" => nil,
+      "Focus" => nil,
+      "Hold" => nil,
+      "Ops" => nil,
+      "Money" => nil,
+      "People" => nil,
+      "Receipts" => nil,
+      "Shipping" => nil,
+      "Subscriptions/Newsletters" => "Digests",
+      "Security/Quarantine" => "Security",
+      "Archive/Reference" => nil
+    }.freeze
+
+    SECONDARY_TAGS = [].freeze
 
     DEFERRED = %w[hold briefing suspect mute].freeze
     DIGEST_DESTINATIONS = %w[hold briefing].freeze
@@ -44,7 +62,7 @@ module Carnelian
     def apply!(email_message, labels:, previously_applied: nil)
       taxonomy_labels = Array(labels).compact.map(&:to_s).uniq
       gmail_add = taxonomy_labels.reject { |n| Carnelian::GmailLabels.protected_name?(n) }
-      managed_labels = (Carnelian::GmailLabels.managed + LABEL_FOR.values + SECONDARY_TAGS).compact.uniq
+      managed_labels = managed_gmail_labels
       removable =
         if previously_applied.nil?
           managed_labels
@@ -67,43 +85,61 @@ module Carnelian
       { add_labels: gmail_add, remove_labels: remove_labels }
     end
 
+    def managed_gmail_labels
+      (
+        Carnelian::GmailLabels.managed +
+        Carnelian::GmailLabels::LEGACY +
+        LABEL_FOR.values +
+        SECONDARY_TAGS +
+        %w[Suspect Money]
+      ).compact.uniq
+    end
+
     def labels_for_destination(destination, suggested: [])
       destination = normalize_destination(destination)
-      base = Array(suggested).compact.map(&:to_s)
+      base = remap_suggested_labels(suggested)
       tag = LABEL_FOR[destination]
 
       case destination
-      when "focus"
+      when "mute"
+        []
+      when "suspect"
+        [ tag ].compact
+      when "briefing"
         (base + [ tag ].compact).uniq
-      when "hold", "briefing"
-        (base + [ tag ]).uniq
-      when "suspect", "mute"
-        [ tag ]
+      when "focus", "hold"
+        (base + [ tag ].compact).uniq
       else
         base
       end
     end
 
     def destination_for(category:, urgency:, labels: [])
-      labels = Array(labels).map(&:to_s)
+      labels = remap_suggested_labels(labels)
       category = category.to_s
       urgency = urgency.to_s.upcase
 
-      return "suspect" if %w[security phishing_threat].include?(category) || labels.include?(LABEL_FOR["suspect"]) || labels.include?("Security/Quarantine")
-      return "mute" if %w[promotion spam].include?(category) || labels.include?(LABEL_FOR["mute"])
-      return "briefing" if category == "newsletter" || labels.include?(LABEL_FOR["briefing"]) || labels.include?("Subscriptions/Newsletters")
-      return "hold" if %w[receipt shipping application reference].include?(category)
-      return "hold" if urgency == "P4" || labels.include?(LABEL_FOR["hold"]) || labels.include?("Archive/Reference")
+      return "suspect" if %w[security phishing_threat].include?(category) || labels.include?("Security")
+      return "mute" if %w[promotion spam].include?(category)
+      return "briefing" if category == "newsletter" || category == "Digests" || labels.include?("Digests")
+      return "hold" if %w[receipt shipping application reference Applications].include?(category)
+      return "hold" if urgency == "P4"
 
       "focus"
     end
 
     def deferred_label?(label)
-      LABEL_FOR.fetch_values("hold", "briefing", "suspect", "mute").include?(label.to_s)
+      deferred_labels.include?(label.to_s)
     end
 
     def deferred_labels
-      LABEL_FOR.fetch_values("hold", "briefing", "suspect", "mute")
+      [ LABEL_FOR["briefing"], LABEL_FOR["suspect"] ].compact
+    end
+
+    private
+
+    def remap_suggested_labels(labels)
+      Array(labels).compact.map(&:to_s).filter_map { |name| LEGACY_LABEL_REMAP.key?(name) ? LEGACY_LABEL_REMAP[name] : name }.uniq
     end
   end
 end

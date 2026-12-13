@@ -63,7 +63,7 @@ class TriageRecordTest < ActiveSupport::TestCase
     assert_equal TriageRecord::STATUS_USER_CORRECTED, @record.status
     assert_equal "hold", @record.destination
     assert_not @record.left_inbox
-    assert_includes @record.applied_labels_data, "Hold"
+    assert_empty @record.applied_labels_data
     assert_includes @message.reload.remote_labels_data, "INBOX"
     assert_equal TriageRecord::QUEUE_DONE, @record.queue_state
     assert_not_nil @record.resolved_at
