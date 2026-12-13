@@ -50,10 +50,8 @@ class DigestsControllerTest < ActionDispatch::IntegrationTest
     assert_empty(@account.client.applied_labels_log.flat_map { |l| l[:remove_labels] } & %w[INBOX UNREAD])
   end
 
-  test "mark_read no longer clears UNREAD" do
-    post mark_read_digest_path(@digest), params: { email_message_id: @message.id }
-    assert_redirected_to digest_path(@digest)
-    assert_includes @message.reload.remote_labels_data, "UNREAD"
-    assert_empty(@account.client.applied_labels_log.flat_map { |l| l[:remove_labels] } & %w[INBOX UNREAD])
+  test "mark_read route is removed" do
+    post "/digests/#{@digest.id}/mark_read", params: { email_message_id: @message.id }
+    assert_response :not_found
   end
 end

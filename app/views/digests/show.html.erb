@@ -22,8 +22,7 @@
   <%= form_with url: bulk_digest_path(@digest), method: :post, local: true, class: "digest-bulk" do %>
     <div class="digest-bulk-bar">
       <select name="bulk_action" class="input">
-        <option value="mark_read">Mark read</option>
-        <option value="restore">Restore to Inbox</option>
+        <option value="restore">Restore to Focus</option>
         <option value="train_inbox">Focus + train sender</option>
         <option value="quarantine">Suspect + train</option>
       </select>
@@ -55,11 +54,8 @@
             <% end %>
           </div>
           <div class="digest-item-actions">
-            <%= button_to mark_read_digest_path(@digest), method: :post, params: { email_message_id: message.id }, class: "btn btn-ghost btn-sm", form_class: "action-form" do %>
-              Read
-            <% end %>
             <%= button_to restore_digest_path(@digest), method: :post, params: { email_message_id: message.id, train: true }, class: "btn btn-secondary btn-sm", form_class: "action-form" do %>
-              Inbox
+              Focus
             <% end %>
             <%= button_to quarantine_digest_path(@digest), method: :post, params: { email_message_id: message.id }, class: "btn btn-ghost btn-ghost-danger btn-sm", form_class: "action-form" do %>
               Suspect
