@@ -31,19 +31,20 @@
     <% end %>
   </nav>
 
-  <div class="sidebar-label">Collections</div>
-  <nav class="nav-list" aria-label="Collections">
-    <%= link_to collection_path("briefing", filter), class: "nav-item #{'active' if controller_name == 'collections' && params[:id] == 'briefing'}" do %>
-      <%= icon(:newspaper) %><span class="nav-text">Briefing</span>
-    <% end %>
-    <%= link_to collection_path("receipts", filter), class: "nav-item #{'active' if controller_name == 'collections' && params[:id] == 'receipts'}" do %>
-      <%= icon(:receipt) %><span class="nav-text">Receipts</span>
-    <% end %>
-    <%= link_to collection_path("shipping", filter), class: "nav-item #{'active' if controller_name == 'collections' && params[:id] == 'shipping'}" do %>
-      <%= icon(:truck) %><span class="nav-text">Shipping</span>
-    <% end %>
-    <%= link_to collection_path("applications", filter), class: "nav-item #{'active' if controller_name == 'collections' && params[:id] == 'applications'}" do %>
-      <%= icon(:briefcase) %><span class="nav-text">Applications</span>
+  <div class="sidebar-label">Filters</div>
+  <nav class="nav-list" aria-label="Filters">
+    <% [
+      [ "interviews", :users, "Interviews" ],
+      [ "recruiters", :briefcase, "Recruiters" ],
+      [ "applications", :briefcase, "Applications" ],
+      [ "digests", :newspaper, "Digests" ],
+      [ "events", :sun, "Events" ],
+      [ "security", :activity, "Security" ],
+      [ "uncategorized", :tray, "Uncategorized" ]
+    ].each do |id, icon_name, label| %>
+      <%= link_to collection_path(id, filter), class: "nav-item #{'active' if controller_name == 'collections' && params[:id] == id}" do %>
+        <%= icon(icon_name) %><span class="nav-text"><%= label %></span>
+      <% end %>
     <% end %>
   </nav>
 

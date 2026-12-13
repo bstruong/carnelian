@@ -62,6 +62,11 @@ class TriageRecord < ApplicationRecord
         Arel.sql("email_messages.received_at DESC"), Arel.sql("email_messages.id DESC"))
   }
   scope :briefings, -> { where(category: [ "Digests", "newsletter" ], destination: "briefing") }
+  scope :digests, -> { where(category: [ "Digests", "newsletter" ]) }
+  scope :interviews, -> { where(category: "Interviews") }
+  scope :recruiters, -> { where(category: "Recruiters") }
+  scope :events, -> { where(category: "Events") }
+  scope :security_mail, -> { where(category: [ "Security", "phishing_threat" ]) }
   scope :receipts, -> { where(category: "receipt") }
   scope :shipping, -> { where(category: "shipping") }
   scope :applications, -> { where(category: [ "Applications", "application" ]) }
