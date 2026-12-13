@@ -119,9 +119,9 @@ module Carnelian
       category = category.to_s
       urgency = urgency.to_s.upcase
 
-      return "suspect" if %w[security phishing_threat].include?(category) || labels.include?("Security")
+      return "suspect" if %w[security phishing_threat Security].include?(category) || labels.include?("Security")
       return "mute" if %w[promotion spam].include?(category)
-      return "briefing" if category == "newsletter" || category == "Digests" || labels.include?("Digests")
+      return "briefing" if %w[newsletter Digests].include?(category) || labels.include?("Digests")
       return "hold" if %w[receipt shipping application reference Applications].include?(category)
       return "hold" if urgency == "P4"
 
