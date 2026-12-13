@@ -40,6 +40,11 @@ module Carnelian
       end
 
       def apply_labels(remote_id:, add_labels: [], remove_labels: [])
+        forbidden = Array(remove_labels).map(&:to_s) & Client::FORBIDDEN_REMOVE_LABELS
+        if forbidden.any?
+          raise ArgumentError, "Carnelian must not remove Gmail system labels: #{forbidden.join(', ')}"
+        end
+
         @applied_labels_log << {
           remote_id: remote_id,
           add_labels: Array(add_labels),

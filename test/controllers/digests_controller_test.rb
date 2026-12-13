@@ -39,12 +39,21 @@ class DigestsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/Deferred item/, response.body)
   end
 
-  test "restore trains sender back to focus" do
+  test "restore trains sender back to focus without mutating INBOX or UNREAD" do
     post restore_digest_path(@digest), params: { email_message_id: @message.id, train: true }
     assert_redirected_to digest_path(@digest)
 
     rule = SenderRule.find_by(pattern: "news@example.com")
     assert_equal "focus", rule.destination
-    assert_includes @message.reload.remote_labels_data, "INBOX"
+    labels = @message.reload.remote_labels_data
+    assert_includes labels, "UNREAD"
+    assert_empty(@account.client.applied_labels_log.flat_map { |l| l[:remove_labels] } & %w[INBOX UNREAD])
+  end
+
+  test "mark_read no longer clears UNREAD" do
+    post mark_read_digest_path(@digest), params: { email_message_id: @message.id }
+    assert_redirected_to digest_path(@digest)
+    assert_includes @message.reload.remote_labels_data, "UNREAD"
+    assert_empty(@account.client.applied_labels_log.flat_map { |l| l[:remove_labels] } & %w[INBOX UNREAD])
   end
 end
