@@ -247,7 +247,28 @@ namespace :email do
     puts "  already_inbox: #{result.already_inbox_count}"
     puts "  sample_remote_ids: #{result.sample_remote_ids.join(', ')}"
     puts "  artifact: #{result.artifact_path}"
-    puts "APPLY is hard-stopped — do not restore without Brian's explicit approval."
+  end
+
+  desc "APPLY INBOX restore (INBOX add only). Requires CONFIRM=restore. bin/rails \"email:inbox_restore_apply[account]\""
+  task :inbox_restore_apply, [ :identifier ] => :environment do |_t, args|
+    abort "Refusing APPLY without CONFIRM=restore" unless ENV["CONFIRM"].to_s == Carnelian::InboxRestoreService::CONFIRM_TOKEN
+
+    id_or_email = args[:identifier]
+    account = if id_or_email.present?
+      EmailAccount.find_by(id: id_or_email) || EmailAccount.find_by(email: id_or_email)
+    else
+      EmailAccount.active.order(:id).first
+    end
+    abort "No email account found." unless account
+
+    result = Carnelian::InboxRestoreService.new(account).apply!(confirm: ENV["CONFIRM"])
+    puts "INBOX restore APPLY for account ##{account.id}"
+    puts "  candidates: #{result.candidate_count}"
+    puts "  excluded_google_security: #{result.excluded_google_security_count}"
+    puts "  already_inbox: #{result.already_inbox_count}"
+    puts "  restored: #{result.restored_count}"
+    puts "  failed: #{result.failed_count}"
+    puts "  artifact: #{result.artifact_path}"
   end
 
   desc "Sync messages for an account: bin/rails email:sync[account_id_or_email,limit]"
