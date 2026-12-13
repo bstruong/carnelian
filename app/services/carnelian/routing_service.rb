@@ -40,12 +40,18 @@ module Carnelian
     end
 
     # Label-only: never removes or restores INBOX/UNREAD.
-    # Never strips protected Employers/Keep trees; L8 previously_applied narrowing follows.
-    def apply!(email_message, labels:)
+    # L8: when previously_applied is given, remove only prior ∩ managed (never protected).
+    def apply!(email_message, labels:, previously_applied: nil)
       taxonomy_labels = Array(labels).compact.map(&:to_s).uniq
       gmail_add = taxonomy_labels.reject { |n| Carnelian::GmailLabels.protected_name?(n) }
       managed_labels = (Carnelian::GmailLabels.managed + LABEL_FOR.values + SECONDARY_TAGS).compact.uniq
-      remove_labels = (managed_labels - gmail_add).reject { |n| Carnelian::GmailLabels.protected_name?(n) }
+      removable =
+        if previously_applied.nil?
+          managed_labels
+        else
+          Array(previously_applied).map(&:to_s) & managed_labels
+        end
+      remove_labels = (removable - gmail_add).reject { |n| Carnelian::GmailLabels.protected_name?(n) }
 
       account.client.apply_labels(
         remote_id: email_message.remote_id,

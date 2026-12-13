@@ -37,7 +37,8 @@ module Carnelian
 
       if status == TriageRecord::STATUS_AUTO_LABELED
         labels = router.labels_for_destination(destination, suggested: decision.suggested_labels)
-        route_result = router.apply!(email_message, labels: labels)
+        prior = record.persisted? ? record.applied_labels_data : nil
+        route_result = router.apply!(email_message, labels: labels, previously_applied: prior)
         applied_labels = route_result[:add_labels]
       end
 
