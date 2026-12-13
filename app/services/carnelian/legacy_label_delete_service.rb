@@ -16,8 +16,7 @@ module Carnelian
     end
 
     def dry_run!(artifact_dir: default_artifact_dir)
-      counts = ALLOWLIST.index_with { |name| @account.email_messages.where("remote_labels LIKE ?", "%\"#{name}\"%").count }
-      # Prefer in-Ruby scan for JSON array accuracy under SQLite/Postgres variance.
+      # In-Ruby scan for JSON array accuracy under SQLite/Postgres variance.
       counts = ALLOWLIST.index_with { 0 }
       @account.email_messages.find_each do |message|
         Array(message.remote_labels_data).each do |label|
