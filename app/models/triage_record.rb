@@ -140,14 +140,9 @@ class TriageRecord < ApplicationRecord
     destination = router.normalize_destination(
       self.destination.presence || router.destination_for(category: category, urgency: urgency, labels: labels)
     )
-    leave_inbox = router.leave_inbox_for?(category: category, urgency: urgency, destination: destination)
-    leave_inbox = true if Carnelian::RoutingService::DEFERRED.include?(destination)
-
     result = router.apply!(
       email_message,
-      labels: labels.presence || router.labels_for_destination(destination),
-      leave_inbox: leave_inbox,
-      restore_inbox: should_restore_inbox?(destination)
+      labels: labels.presence || router.labels_for_destination(destination)
     )
     train_sender!(destination) if train
     SenderStat.record_sighting!(email_account, email_message.sender, focus: destination == "focus")
@@ -156,7 +151,7 @@ class TriageRecord < ApplicationRecord
       status: STATUS_APPROVED,
       applied_labels_data: result[:add_labels],
       destination: destination,
-      left_inbox: leave_inbox,
+      left_inbox: false,
       reviewed_at: Time.current
     }.merge(queue_completion_attrs(destination: destination, action_required: action_required)))
   end
@@ -176,15 +171,7 @@ class TriageRecord < ApplicationRecord
     router = Carnelian::RoutingService.new(email_account)
     labels = Array(new_labels)
     destination = router.destination_for(category: category, urgency: urgency, labels: labels)
-    leave_inbox = Carnelian::RoutingService::DEFERRED.include?(destination) ||
-                  router.leave_inbox_for?(category: category, urgency: urgency, destination: destination)
-
-    result = router.apply!(
-      email_message,
-      labels: labels,
-      leave_inbox: leave_inbox,
-      restore_inbox: should_restore_inbox?(destination)
-    )
+    result = router.apply!(email_message, labels: labels)
     train_sender!(destination) if train
     SenderStat.record_sighting!(email_account, email_message.sender, focus: destination == "focus")
 
@@ -192,7 +179,7 @@ class TriageRecord < ApplicationRecord
       status: STATUS_USER_CORRECTED,
       applied_labels_data: result[:add_labels],
       destination: destination,
-      left_inbox: leave_inbox,
+      left_inbox: false,
       user_feedback: feedback,
       reviewed_at: Time.current
     }.merge(queue_completion_attrs(destination: destination, action_required: action_required)))
@@ -210,15 +197,7 @@ class TriageRecord < ApplicationRecord
       destination,
       suggested: (suggested_labels_data - managed_labels) + secondary_labels_for(category)
     )
-    leave_inbox = destination != "focus"
-    restore_inbox = should_restore_inbox?(destination)
-
-    result = router.apply!(
-      email_message,
-      labels: labels,
-      leave_inbox: leave_inbox,
-      restore_inbox: restore_inbox
-    )
+    result = router.apply!(email_message, labels: labels)
     train_sender!(destination) if train
     SenderStat.record_sighting!(email_account, email_message.sender, focus: destination == "focus")
 
@@ -228,7 +207,7 @@ class TriageRecord < ApplicationRecord
       destination: destination,
       category: category,
       action_required: next_action_required,
-      left_inbox: leave_inbox,
+      left_inbox: false,
       user_feedback: feedback.presence || "Routed to #{destination}",
       reviewed_at: Time.current
     }.merge(queue_completion_attrs(destination: destination, action_required: next_action_required)))
@@ -254,10 +233,6 @@ class TriageRecord < ApplicationRecord
       "actionable" => [ "People" ],
       "ops" => [ "Ops" ]
     }.fetch(category.to_s, [])
-  end
-
-  def should_restore_inbox?(destination)
-    destination == "focus" && email_message.remote_labels_data.exclude?("INBOX")
   end
 
   def train_sender!(destination)

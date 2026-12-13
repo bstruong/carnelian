@@ -36,21 +36,9 @@ module Carnelian
       left_inbox = false
 
       if status == TriageRecord::STATUS_AUTO_LABELED
-        leave_inbox = router.leave_inbox_for?(
-          category: decision.category,
-          urgency: decision.urgency,
-          destination: destination
-        )
-        restore_inbox = destination == "focus"
         labels = router.labels_for_destination(destination, suggested: decision.suggested_labels)
-        route_result = router.apply!(
-          email_message,
-          labels: labels,
-          leave_inbox: leave_inbox,
-          restore_inbox: restore_inbox && !leave_inbox
-        )
+        route_result = router.apply!(email_message, labels: labels)
         applied_labels = route_result[:add_labels]
-        left_inbox = leave_inbox
       end
 
       record.assign_attributes(

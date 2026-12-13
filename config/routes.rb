@@ -55,7 +55,6 @@ Rails.application.routes.draw do
     member do
       post :restore
       post :quarantine
-      post :mark_read
       post :bulk
     end
   end

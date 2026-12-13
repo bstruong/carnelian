@@ -55,6 +55,7 @@ class TriageRecordsControllerTest < ActionDispatch::IntegrationTest
     @record.reload
     assert_equal TriageRecord::STATUS_USER_CORRECTED, @record.status
     assert_equal "hold", @record.destination
+    assert_not @record.left_inbox
     assert_equal TriageRecord::QUEUE_DONE, @record.queue_state
     assert_includes @msg.reload.remote_labels_data, "INBOX"
     assert_equal "hold", SenderRule.find_by(pattern: "hold-me@example.com").destination
