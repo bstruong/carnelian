@@ -77,7 +77,6 @@ class EmailAccountsControllerTest < ActionDispatch::IntegrationTest
   test "updates automation settings from form toggles" do
     patch email_account_path(@account), params: {
       settings: {
-        auto_archive_p4: "0",
         auto_quarantine_phishing: "1",
         notify_on_p1: "0",
         notify_on_uncertain: "1",
@@ -91,11 +90,18 @@ class EmailAccountsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to email_account_path(@account)
     settings = @account.reload.settings_data
-    assert_equal false, settings["auto_archive_p4"]
+    assert_nil settings["auto_archive_p4"]
     assert_equal true, settings["auto_quarantine_phishing"]
     assert_equal false, settings["notify_on_p1"]
     assert_equal 9, settings["digest_hour"]
     assert_equal true, settings["llm_enrichment_enabled"]
+  end
+
+  test "account settings page omits auto-archive toggle" do
+    get email_account_path(@account)
+    assert_response :success
+    assert_no_match(/settings\[auto_archive_p4\]/, response.body)
+    assert_no_match(/Auto-defer Hold/, response.body)
   end
 
   test "index shows last sync error when present" do

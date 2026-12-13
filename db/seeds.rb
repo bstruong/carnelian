@@ -21,7 +21,6 @@ account = EmailAccount.find_or_create_by!(email: primary_email) do |acc|
   acc.active = true
   acc.settings_data = {
     "auto_label_threshold" => 0.85,
-    "auto_archive_p4" => true,
     "auto_quarantine_phishing" => false,
     "notify_on_p1" => true,
     "notify_on_uncertain" => true,

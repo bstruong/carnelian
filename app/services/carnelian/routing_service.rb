@@ -39,9 +39,8 @@ module Carnelian
       LEGACY_DESTINATION_MAP.fetch(key, key)
     end
 
-    # leave_inbox / restore_inbox are accepted for call-site compatibility but ignored:
-    # Carnelian never removes or restores INBOX here (label-only).
-    def apply!(email_message, labels:, leave_inbox: false, restore_inbox: false)
+    # Label-only: never removes or restores INBOX/UNREAD.
+    def apply!(email_message, labels:)
       taxonomy_labels = Array(labels).compact.map(&:to_s).uniq
       gmail_add = taxonomy_labels.dup
       managed_labels = LABEL_FOR.values + SECONDARY_TAGS
@@ -60,7 +59,6 @@ module Carnelian
 
       { add_labels: taxonomy_labels, remove_labels: remove_labels }
     end
-
 
     def labels_for_destination(destination, suggested: [])
       destination = normalize_destination(destination)
@@ -92,11 +90,6 @@ module Carnelian
 
       "focus"
     end
-
-    def leave_inbox_for?(category:, urgency:, destination: nil)
-      false
-    end
-
 
     def deferred_label?(label)
       LABEL_FOR.fetch_values("hold", "briefing", "suspect", "mute").include?(label.to_s)

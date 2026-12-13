@@ -8,7 +8,7 @@ Carnelian syncs Gmail accounts, routes mail with a **deterministic ranker + send
 
 1. **Sync** pulls Gmail messages (incremental history when possible).
 2. **`DeterministicRanker`** chooses Focus / Hold / Briefing / Suspect / Mute before any LLM call.
-3. **`RoutingService`** applies Gmail labels and leaves or restores Inbox.
+3. **`RoutingService`** applies Gmail labels only — never removes `INBOX` or `UNREAD`.
 4. **`EnrichTriageJob`** (optional) asks your local inference endpoint for summary / risks / action items only—it never changes destination.
 5. You teach Carnelian from **Process** and **Trainings** (sender rules override heuristics).
 

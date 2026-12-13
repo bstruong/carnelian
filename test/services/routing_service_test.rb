@@ -16,8 +16,8 @@ class RoutingServiceTest < ActiveSupport::TestCase
     @router = Carnelian::RoutingService.new(@account)
   end
 
-  test "apply never removes INBOX or UNREAD even when leave_inbox is requested" do
-    result = @router.apply!(@message, labels: [ "Briefing" ], leave_inbox: true, restore_inbox: true)
+  test "apply never removes INBOX or UNREAD" do
+    result = @router.apply!(@message, labels: [ "Briefing" ])
 
     assert_equal [ "Briefing" ], result[:add_labels]
     assert_empty(result[:remove_labels] & %w[INBOX UNREAD])
@@ -33,18 +33,6 @@ class RoutingServiceTest < ActiveSupport::TestCase
     assert_equal "suspect", @router.destination_for(category: "phishing_threat", urgency: "P1")
     assert_equal "hold", @router.destination_for(category: "general", urgency: "P4")
     assert_equal "focus", @router.destination_for(category: "production_alert", urgency: "P1")
-  end
-
-  test "leave_inbox_for always false regardless of archive settings" do
-    @account.settings_data = @account.settings_data.merge(
-      "auto_archive_p4" => true,
-      "auto_quarantine_phishing" => true
-    )
-    @account.save!
-    router = Carnelian::RoutingService.new(@account.reload)
-
-    assert_not router.leave_inbox_for?(category: "newsletter", urgency: "P4", destination: "briefing")
-    assert_not router.leave_inbox_for?(category: "phishing_threat", urgency: "P2", destination: "suspect")
   end
 
   test "client rejects INBOX or UNREAD removals" do
