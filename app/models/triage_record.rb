@@ -142,7 +142,8 @@ class TriageRecord < ApplicationRecord
     )
     result = router.apply!(
       email_message,
-      labels: labels.presence || router.labels_for_destination(destination)
+      labels: labels.presence || router.labels_for_destination(destination),
+      previously_applied: applied_labels_data
     )
     train_sender!(destination) if train
     SenderStat.record_sighting!(email_account, email_message.sender, focus: destination == "focus")
@@ -171,7 +172,7 @@ class TriageRecord < ApplicationRecord
     router = Carnelian::RoutingService.new(email_account)
     labels = Array(new_labels)
     destination = router.destination_for(category: category, urgency: urgency, labels: labels)
-    result = router.apply!(email_message, labels: labels)
+    result = router.apply!(email_message, labels: labels, previously_applied: applied_labels_data)
     train_sender!(destination) if train
     SenderStat.record_sighting!(email_account, email_message.sender, focus: destination == "focus")
 
@@ -197,7 +198,7 @@ class TriageRecord < ApplicationRecord
       destination,
       suggested: (suggested_labels_data - managed_labels) + secondary_labels_for(category)
     )
-    result = router.apply!(email_message, labels: labels)
+    result = router.apply!(email_message, labels: labels, previously_applied: applied_labels_data)
     train_sender!(destination) if train
     SenderStat.record_sighting!(email_account, email_message.sender, focus: destination == "focus")
 

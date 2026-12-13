@@ -55,6 +55,17 @@ class RoutingServiceTest < ActiveSupport::TestCase
     assert_includes @account.client.missing_labels, "DoesNotExistFlat"
   end
 
+  test "apply removes only previously applied managed labels" do
+    result = @router.apply!(
+      @message,
+      labels: [ "Digests" ],
+      previously_applied: [ "Briefing", "Keep", "Employers/Acme" ]
+    )
+
+    assert_equal [ "Digests" ], result[:add_labels]
+    assert_equal [ "Briefing" ], result[:remove_labels]
+  end
+
   test "normalizes legacy destination keys" do
     assert_equal "hold", @router.normalize_destination("later")
     assert_equal "briefing", @router.normalize_destination("news")
