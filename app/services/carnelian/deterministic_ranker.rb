@@ -143,9 +143,9 @@ module Carnelian
         return decision(
           destination: "suspect",
           urgency: "P1",
-          category: "security",
+          category: "Security",
           score: 95,
-          labels: [ "Suspect" ],
+          labels: [ "Security" ],
           reasons: phishing_reasons,
           confidence: 0.9,
           action_required: true,
@@ -193,16 +193,26 @@ module Carnelian
       end
 
       if job_alert_signal?
-        return passive_decision("spam", "Job alert digest suppressed", score: 0)
+        return decision(
+          destination: "briefing",
+          urgency: "P4",
+          category: "Digests",
+          score: 15,
+          labels: [ "Digests" ],
+          reasons: [ "Job alert digest" ],
+          confidence: 0.9,
+          action_required: false,
+          needs_approval: false
+        )
       end
 
       if application_status_signal?
         return decision(
           destination: "hold",
           urgency: "P4",
-          category: "application",
+          category: "Applications",
           score: 30,
-          labels: [ "Hold", "Applications" ],
+          labels: [ "Applications" ],
           reasons: [ "Job application status / ATS confirmation" ],
           confidence: 0.88,
           action_required: false,
@@ -218,9 +228,9 @@ module Carnelian
         return decision(
           destination: "hold",
           urgency: "P2",
-          category: "security",
+          category: "Security",
           score: 55,
-          labels: [ "Hold" ],
+          labels: [ "Security" ],
           reasons: [ "Google account security notice" ],
           confidence: 0.9,
           action_required: false,
@@ -278,9 +288,9 @@ module Carnelian
         return decision(
           destination: "briefing",
           urgency: "P4",
-          category: "newsletter",
+          category: "Digests",
           score: 25,
-          labels: [ "Briefing" ],
+          labels: [ "Digests" ],
           reasons: [ "List or bulk mail headers detected" ],
           confidence: 0.85,
           action_required: false,
@@ -364,7 +374,7 @@ module Carnelian
         urgency: "P4",
         category: category,
         score: score,
-        labels: [ Carnelian::RoutingService::LABEL_FOR["mute"] ],
+        labels: [],
         reasons: [ reason ],
         confidence: 0.95,
         action_required: false,

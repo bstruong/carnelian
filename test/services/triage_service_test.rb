@@ -41,10 +41,10 @@ class TriageServiceTest < ActiveSupport::TestCase
 
     record = Carnelian::TriageService.new(msg).triage!
 
-    assert_equal "security", record.category
+    assert_equal "Security", record.category
     assert_equal TriageRecord::STATUS_PENDING_APPROVAL, record.status
     assert_equal "suspect", record.destination
-    assert_includes record.suggested_labels_data, "Suspect"
+    assert_includes record.suggested_labels_data, "Security"
   end
 
   test "archives completed receipts into the Receipts collection" do
