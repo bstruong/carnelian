@@ -103,15 +103,38 @@ module Carnelian
 
       # Adds INBOX only via users.messages.batchModify. Never removes labels.
       def batch_add_inbox(remote_ids)
+        batch_add_labels(remote_ids, add_labels: [ "INBOX" ])
+      end
+
+      # ADD-only batchModify. Never removes labels. Label names must resolve.
+      def batch_add_labels(remote_ids, add_labels:)
         ids = Array(remote_ids).map(&:to_s).uniq
-        return true if ids.empty?
+        adds = Array(add_labels).map(&:to_s).uniq
+        return true if ids.empty? || adds.empty?
+
+        label_map = resolve_labels(adds)
+        add_ids = adds.filter_map { |name| label_map[name] }
+        return true if add_ids.empty?
 
         req = Google::Apis::GmailV1::BatchModifyMessagesRequest.new(
           ids: ids,
-          add_label_ids: [ "INBOX" ],
+          add_label_ids: add_ids,
           remove_label_ids: []
         )
         with_gmail_backoff { @service.batch_modify_messages("me", req) }
+        true
+      end
+
+      # Deletes a user label by exact name. Allowlist enforced by callers.
+      def delete_label_by_name!(name)
+        label_name = name.to_s
+        raise ArgumentError, "refusing blank label delete" if label_name.blank?
+
+        label_map = resolve_labels([ label_name ])
+        label_id = label_map[label_name]
+        raise ArgumentError, "Gmail label not found: #{label_name}" if label_id.blank?
+
+        with_gmail_backoff { @service.delete_user_label("me", label_id) }
         true
       end
 

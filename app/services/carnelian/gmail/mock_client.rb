@@ -76,10 +76,28 @@ module Carnelian
       end
 
       def batch_add_inbox(remote_ids)
+        batch_add_labels(remote_ids, add_labels: [ "INBOX" ])
+      end
+
+      def batch_add_labels(remote_ids, add_labels:)
         Array(remote_ids).each do |remote_id|
-          apply_labels(remote_id: remote_id, add_labels: [ "INBOX" ], remove_labels: [])
+          apply_labels(remote_id: remote_id, add_labels: Array(add_labels), remove_labels: [])
         end
         true
+      end
+
+      def delete_label_by_name!(name)
+        label_name = name.to_s
+        raise ArgumentError, "refusing blank label delete" if label_name.blank?
+        raise ArgumentError, "Gmail label not found: #{label_name}" unless get_labels.include?(label_name)
+
+        @deleted_labels ||= []
+        @deleted_labels << label_name
+        true
+      end
+
+      def deleted_labels
+        @deleted_labels ||= []
       end
 
       def get_labels
