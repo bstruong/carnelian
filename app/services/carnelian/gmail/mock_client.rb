@@ -75,6 +75,13 @@ module Carnelian
         true
       end
 
+      def batch_add_inbox(remote_ids)
+        Array(remote_ids).each do |remote_id|
+          apply_labels(remote_id: remote_id, add_labels: [ "INBOX" ], remove_labels: [])
+        end
+        true
+      end
+
       def get_labels
         [
           "INBOX",

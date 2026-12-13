@@ -101,6 +101,20 @@ module Carnelian
         true
       end
 
+      # Adds INBOX only via users.messages.batchModify. Never removes labels.
+      def batch_add_inbox(remote_ids)
+        ids = Array(remote_ids).map(&:to_s).uniq
+        return true if ids.empty?
+
+        req = Google::Apis::GmailV1::BatchModifyMessagesRequest.new(
+          ids: ids,
+          add_label_ids: [ "INBOX" ],
+          remove_label_ids: []
+        )
+        with_gmail_backoff { @service.batch_modify_messages("me", req) }
+        true
+      end
+
       def get_labels
         res = @service.list_user_labels("me")
         Array(res.labels).map(&:name)
@@ -112,6 +126,20 @@ module Carnelian
       end
 
       private
+
+      def with_gmail_backoff(attempts: 5)
+        delay = 1.0
+        attempts.times do |i|
+          begin
+            return yield
+          rescue Google::Apis::RateLimitError, Google::Apis::ServerError => e
+            raise if i == attempts - 1
+            Rails.logger.warn("[carnelian.gmail] backoff #{delay}s after #{e.class}")
+            sleep delay
+            delay *= 2
+          end
+        end
+      end
 
       def fetch_message(id)
         parse_message(@service.get_user_message("me", id, format: "full"))

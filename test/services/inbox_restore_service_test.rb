@@ -29,6 +29,31 @@ class InboxRestoreServiceTest < ActiveSupport::TestCase
     assert_equal 1, payload["candidate_count"]
   end
 
+  test "apply adds INBOX only, skips exclusions, requires confirm, is resumable" do
+    client = Carnelian::Gmail::Factory.for(@account)
+    candidate = create_left_inbox!("cand-2", "news@example.com", labels: [ "UNREAD", "Digests" ])
+    google = create_left_inbox!("goog-2", "noreply-accounts@google.com", labels: [ "UNREAD", "Security" ])
+    create_left_inbox!("in-2", "keep@example.com", labels: [ "INBOX", "UNREAD" ])
+
+    service = Carnelian::InboxRestoreService.new(@account, client: client)
+    assert_raises(ArgumentError) { service.apply!(confirm: "nope", artifact_dir: @artifact_dir) }
+
+    result = service.apply!(confirm: "restore", artifact_dir: @artifact_dir, batch_size: 10)
+    assert_equal 1, result.restored_count
+    assert_equal 0, result.failed_count
+    candidate.reload
+    assert_equal false, candidate.left_inbox
+    assert_includes candidate.email_message.reload.remote_labels_data, "INBOX"
+    assert_includes candidate.email_message.remote_labels_data, "UNREAD"
+    assert_equal true, google.reload.left_inbox
+    assert_equal 1, client.applied_labels_log.count { |e| e[:add_labels] == [ "INBOX" ] && e[:remove_labels] == [] }
+
+    second = service.apply!(confirm: "restore", artifact_dir: @artifact_dir)
+    assert_equal 0, second.candidate_count
+    assert_equal 0, second.restored_count
+    assert_equal "apply", JSON.parse(File.read(result.artifact_path))["mode"]
+  end
+
   private
 
   def create_left_inbox!(remote_id, sender, labels:)
