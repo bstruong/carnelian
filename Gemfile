@@ -72,7 +72,7 @@ gem "googleauth", "~> 1.17"
 gem "csv", "~> 3.3"
 
 # MCP Streamable HTTP surface for Tailscale assistants (tag:grokbot).
-gem "mcp", "~> 1.12"
+gem "mcp", "~> 1.14"
 gem "rack-attack", "~> 6.8"
 
 gem "mission_control-jobs", "~> 1.3"
