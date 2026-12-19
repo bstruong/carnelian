@@ -65,7 +65,7 @@ group :test do
   gem "selenium-webdriver"
 end
 
-gem "faraday", "~> 2.15"
+gem "faraday", "~> 2.16"
 gem "google-apis-gmail_v1", "~> 0.54.0"
 gem "googleauth", "~> 1.17"
 
