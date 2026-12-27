@@ -63,6 +63,11 @@ Sticky `<!-- carnelian-shrek-review -->` posts `Verdict: APPROVED|FLAGGED` from 
 - Tests cover the change with offline determinism.
 - Prefer PRs under `scripts/check-diff-size.sh` (hard 150; `large-change-approved` only when intentional).
 
+## Shared review checks
+
+- **Acceptance (soft warning):** warn if a behavior PR lacks Intent or a complete Given/When/Then scenario mapped 1:1 to an ordinary automated test. Docs/chore PRs may write `N/A — docs/chore; no behavior change`. This becomes a hard FLAG after one cool-down; until then it does not block approval.
+- **Silent stubs — FLAG:** production/default paths using stubs, fakes, or offline stand-ins without an explicit, loud opt-in (env flag, `*_OFFLINE_MODE`) or a documented test-only path. Test-only stubs are allowed.
+
 ## Output
 
 Findings as `- [BLOCKER|HIGH|MED|LOW] path — fix; why`, then `CHANGES REQUIRED` — or clean `APPROVED` + 1–2 bullets. No PR summary.
