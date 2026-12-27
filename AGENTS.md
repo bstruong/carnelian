@@ -17,3 +17,23 @@ Self-hosted Rails 8 Gmail sync and local-LLM triage application.
    - Do not hardcode private LAN hostnames or IPs in tracked code.
 4. **Schema via Generators:** Never create `db/migrate/*.rb` with the editor as the first step. All new migrations must be created with `bin/rails generate migration` or `bin/rails g model` (or related Rails generators). After generation, only edit the stub for nulls, defaults, and indexes. Do not invent migration version timestamps by hand.
 5. **Deterministic routing first:** Inbox destination is decided by `DeterministicRanker` + sender training. Local LLMs only enrich summaries/risks asynchronously and must not block routing.
+
+## Reproduce: cloud vs homelab
+
+| Verify | Cloud agent | Homelab (morning/evening) |
+|---|---|---|
+| Unit, lint, CI | Run the verification commands in this file | Same checks via GitHub Actions or configured self-hosted runners |
+| Integration needing lab services | Explicitly enabled stubs, offline mode, or recorded synthetic fixtures | Operator runs real services from a handoff checklist |
+| Cluster apply or secret sealing | Open a manifest PR only; never apply or seal | Operator or Grok Bot applies after review |
+| GPU or local inference | Use an explicit stub or report the check as not run | Operator runs `<gpu-node>` / local server from a handoff |
+
+Cloud agents cannot reach the homelab. Do not create tunnels or join a VPN. If verification needs the lab, write a short handoff in the PR with the repository, commands, required permissions, and pass/fail criteria, using placeholders and never secret values. Report lab-only checks as pending until the operator confirms them.
+
+## Shared agent skills
+
+Read only the matching skill on demand. New skills use `name`, `description`, `triggers`, and `lane` (`cloud`, `homelab`, `either`) frontmatter, followed by Purpose, Steps, Done when, No-gos, and Public-repo placeholders.
+
+- [public-repo-leak-check](.cursor/skills/public-repo-leak-check/SKILL.md) — before committing, pushing, or opening a PR
+- [stub-vs-real](.cursor/skills/stub-vs-real/SKILL.md) — when using or reviewing stubs and offline modes
+
+Fill in `.github/pull_request_template.md` for each PR: one-sentence Intent, Given/When/Then scenarios mapped 1:1 to ordinary tests, and cloud versus homelab verification.
