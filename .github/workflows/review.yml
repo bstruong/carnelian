@@ -2,7 +2,7 @@
 name: Shrek Review
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+    types: [opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled]
 concurrency:
   group: shrek-review-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -27,6 +27,8 @@ jobs:
         run: chmod +x scripts/check-diff-size.sh && ./scripts/check-diff-size.sh
   invariants:
     name: Invariant scan
+    outputs:
+      warnings: ${{ steps.acceptance.outputs.warnings }}
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
@@ -38,6 +40,16 @@ jobs:
       - env:
           BASE_REF: ${{ github.event.pull_request.base.sha }}
         run: chmod +x scripts/shrek_invariant_scan.py && python3 scripts/shrek_invariant_scan.py
+      - name: Acceptance and stub checks
+        id: acceptance
+        if: ${{ !cancelled() }}
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          python3 -B scripts/test_check_acceptance.py
+          python3 scripts/check-acceptance.py
+
   sticky-verdict:
     name: Sticky verdict
     needs: [size-gate, invariants]
@@ -48,6 +60,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SIZE: ${{ needs.size-gate.result }}
           INV: ${{ needs.invariants.result }}
+          WARNINGS: ${{ needs.invariants.outputs.warnings }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
         run: |
@@ -61,6 +74,7 @@ jobs:
             [[ "$INV" == success ]] || X+="- Invariant scan failed — see Invariant scan job logs"$'\n'
             B="$M"$'\n'"## Shrek Review (automated)"$'\n\n'"**Verdict: FLAGGED**"$'\n\n'"$X"$'\n'"Fix, push, and wait for re-run. Manual Composer review cannot override a red automated gate."
           fi
+          [[ -z "$WARNINGS" ]] || B+=$'\n\n'"$WARNINGS"
           ID=$(gh api "repos/${REPO}/issues/${PR}/comments" --paginate --jq ".[] | select(.body | contains(\"$M\")) | .id" | head -n1 || true)
           if [[ -n "$ID" ]]; then gh api --method PATCH "repos/${REPO}/issues/comments/${ID}" -f body="$B" >/dev/null
           else gh api --method POST "repos/${REPO}/issues/${PR}/comments" -f body="$B" >/dev/null; fi
