@@ -118,6 +118,16 @@ module Carnelian
       /\bpractice interviews?\b/i
     ].freeze
 
+    SECURITY_NOTICE_PATTERNS = [
+      /security\s+alert/i, /new sign-?in/i, /sign-?in (alert|attempt|detected)/i,
+      /unusual (sign-?in|login|activity)/i, /verification code/i, /one[- ]time (code|password|passcode)/i,
+      /\b(otp|2fa|two[- ]factor)\b/i, /your (login |sign-?in )?code is/i,
+      /ssh key (added|created)/i, /new ssh key/i,
+      /password (reset|changed)/i, /reset your password/i,
+      /data[- ]sharing/i, /shared (your )?(google )?account data/i,
+      /third[- ]party (app|access|data)/i, /account data (was )?shared/i
+    ].freeze
+
     EVENT_SENDER_PATTERNS = [
       /luma-mail\.com\z/i,
       /@lu\.ma\z/i,
@@ -183,6 +193,20 @@ module Carnelian
         return from_sender_rule(rule)
       end
 
+      if sent_by_account?
+        return decision(
+          destination: "hold",
+          urgency: "P4",
+          category: nil,
+          score: 20,
+          labels: [],
+          reasons: [ "Account sent mail" ],
+          confidence: 0.95,
+          action_required: false,
+          needs_approval: false
+        )
+      end
+
       if spam_signal?
         return passive_decision("Spam label detected", score: 0)
       end
@@ -245,6 +269,20 @@ module Carnelian
         )
       end
 
+      if security_notice_signal?
+        return decision(
+          destination: "hold",
+          urgency: "P2",
+          category: "Security",
+          score: 55,
+          labels: [ "Security" ],
+          reasons: [ "Account security notice" ],
+          confidence: 0.9,
+          action_required: false,
+          needs_approval: false
+        )
+      end
+
       # Receipts and shipping beat promotions so Amazon/Audible transaction mail
       # is not buried by deal language or Gmail's Promotions bucket.
       if receipt_signal?
@@ -278,20 +316,6 @@ module Carnelian
 
       if promotion_signal?
         return passive_decision("Promotional mail suppressed", score: 5)
-      end
-
-      if google_account_security_signal?
-        return decision(
-          destination: "hold",
-          urgency: "P2",
-          category: "Security",
-          score: 55,
-          labels: [ "Security" ],
-          reasons: [ "Google account security notice" ],
-          confidence: 0.9,
-          action_required: false,
-          needs_approval: false
-        )
       end
 
       if ops_signal?
@@ -457,6 +481,8 @@ module Carnelian
       spoof_subject = subject.match?(/account (suspension|verify|locked)|urgent.*(password|credential|microsoft|google)/i)
       odd_reply = reply_to.present? && !reply_to.downcase.include?(SenderRule.extract_address(email_message.sender).split("@").last.to_s)
 
+      return false if event_sender? && !spoof_subject && !body.match?(/re-?authenticate|verify your (account|credentials)/i)
+
       (spf_fail || dkim_fail) && (spoof_subject || odd_reply || body.match?(/re-?authenticate|verify your (account|credentials)/i))
     end
 
@@ -486,10 +512,17 @@ module Carnelian
         account.sender_rules.exists?(pattern: address, destination: %w[focus inbox])
     end
 
-    def google_account_security_signal?
+    def security_notice_signal?
+      SECURITY_NOTICE_PATTERNS.any? { |pattern| content.match?(pattern) }
+    end
+
+    def sent_by_account?
+      gmail_labels.include?("SENT")
+    end
+
+    def event_sender?
       address = SenderRule.extract_address(email_message.sender)
-      address.end_with?("@accounts.google.com") &&
-        email_message.subject.to_s.match?(/security\s+alert/i)
+      EVENT_SENDER_PATTERNS.any? { |pattern| address.match?(pattern) }
     end
 
     def ops_signal?
@@ -553,8 +586,7 @@ module Carnelian
     end
 
     def event_signal?
-      address = SenderRule.extract_address(email_message.sender)
-      return true if EVENT_SENDER_PATTERNS.any? { |pattern| address.match?(pattern) }
+      return true if event_sender?
 
       EVENT_CONTENT_PATTERNS.any? { |pattern| content.match?(pattern) }
     end
