@@ -11,6 +11,9 @@ class EmailAccount < ApplicationRecord
   has_many :analyze_chats, dependent: :destroy
   has_many :gmail_backfills, dependent: :destroy
   has_many :gmail_labels, dependent: :destroy
+  has_many :category_label_mappings, dependent: :destroy
+
+  after_create :seed_null_category_mappings!
 
   validates :name, presence: true
   validates :email, presence: true, uniqueness: true
@@ -145,5 +148,11 @@ class EmailAccount < ApplicationRecord
 
   def sync!(limit: 25, query: nil, full: false)
     Carnelian::SyncService.new(self).sync!(limit: limit, query: query, full: full)
+  end
+
+  def seed_null_category_mappings!
+    Carnelian::InternalCategories::ALL.each do |category|
+      category_label_mappings.find_or_create_by!(internal_category: category)
+    end
   end
 end
