@@ -35,4 +35,12 @@ class SenderRuleTest < ActiveSupport::TestCase
     rule = SenderRule.upsert_for!(@account, sender: "old@example.com", destination: "later")
     assert_equal "hold", rule.destination
   end
+
+  test "optional target label must be a current non-recruiter category" do
+    rule = SenderRule.upsert_for!(@account, sender: "events@example.com", destination: "hold", target_label: "Events")
+    assert_equal "Events", rule.target_label
+
+    rule.target_label = "Recruiters"
+    assert_not rule.valid?
+  end
 end

@@ -513,4 +513,17 @@ class DeterministicRankerTest < ActiveSupport::TestCase
     assert_nil focus_decision.category
     assert_empty focus_decision.suggested_labels
   end
+
+  test "sender rule target label sets category and suggested label" do
+    SenderRule.upsert_for!(@account, sender: "meet@example.com", destination: "hold", target_label: "Events")
+    msg = EmailMessage.create!(
+      email_account: @account, remote_id: "r-rule-target",
+      sender: "meet@example.com", subject: "See you there"
+    )
+
+    decision = Carnelian::DeterministicRanker.new(msg).rank
+    assert_equal "hold", decision.destination
+    assert_equal "Events", decision.category
+    assert_includes decision.suggested_labels, "Events"
+  end
 end

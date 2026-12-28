@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_051828) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_210355) do
   create_table "analyze_chats", force: :cascade do |t|
     t.integer "email_account_id", null: false
     t.string "thread_id", null: false
@@ -117,6 +117,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_051828) do
     t.string "source", default: "manual", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "target_label"
     t.index ["email_account_id", "pattern"], name: "index_sender_rules_on_email_account_id_and_pattern", unique: true
     t.index ["email_account_id"], name: "index_sender_rules_on_email_account_id"
   end
