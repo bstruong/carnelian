@@ -23,12 +23,12 @@ class TriageServiceTest < ActiveSupport::TestCase
 
     record = Carnelian::TriageService.new(msg).triage!
 
-    assert_equal "ops", record.category
+    assert_nil record.category
     assert_equal "P1", record.urgency
     assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
     assert_equal "focus", record.destination
     assert_equal "deterministic", record.model_id
-    assert_includes record.suggested_labels_data, "Ops"
+    assert_empty record.suggested_labels_data
     assert record.rank_score >= 90
 
     notifications = Carnelian::Notifications::NtfyService.sent_notifications
@@ -53,10 +53,11 @@ class TriageServiceTest < ActiveSupport::TestCase
 
     record = Carnelian::TriageService.new(msg).triage!
 
-    assert_equal "receipt", record.category
+    assert_nil record.category
     assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
     assert_equal "hold", record.destination
     assert_empty record.applied_labels_data
+    assert_equal TriageRecord::QUEUE_DONE, record.queue_state
   end
 
   test "suppresses promotional mail even when it has list headers" do
@@ -65,7 +66,7 @@ class TriageServiceTest < ActiveSupport::TestCase
 
     record = Carnelian::TriageService.new(msg).triage!
 
-    assert_equal "promotion", record.category
+    assert_nil record.category
     assert_equal "P4", record.urgency
     assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
     assert_equal "mute", record.destination

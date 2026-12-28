@@ -79,7 +79,11 @@ module Carnelian
     end
 
     def passive_result?(decision, needs_approval)
-      !needs_approval && !decision.action_required && decision.category != "reference"
+      return false if needs_approval || decision.action_required
+      return true unless decision.destination == "hold" && decision.category.blank?
+
+      # Quiet receipts/shipping complete; unknown or trained Hold stays in Process.
+      decision.reasons.any? { |reason| reason.to_s.match?(/receipt|shipping|purchase|payment/i) }
     end
 
     def enqueue_enrichment!(record)

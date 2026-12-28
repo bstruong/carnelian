@@ -158,7 +158,7 @@ module Carnelian
       end
 
       if spam_signal?
-        return passive_decision("spam", "Spam label detected", score: 0)
+        return passive_decision("Spam label detected", score: 0)
       end
 
       # Job alerts and ATS confirmations beat receipt/shipping so Indeed digests
@@ -197,9 +197,9 @@ module Carnelian
         return decision(
           destination: "hold",
           urgency: "P4",
-          category: "receipt",
+          category: nil,
           score: 20,
-          labels: [ "Hold", "Receipts" ],
+          labels: [],
           reasons: [ "Completed purchase or payment receipt" ],
           confidence: 0.9,
           action_required: false,
@@ -212,9 +212,9 @@ module Carnelian
         return decision(
           destination: exception ? "focus" : "hold",
           urgency: exception ? "P2" : "P4",
-          category: "shipping",
+          category: nil,
           score: exception ? 78 : 25,
-          labels: exception ? [ "Focus", "Shipping" ] : [ "Hold", "Shipping" ],
+          labels: [],
           reasons: [ exception ? "Shipping exception needs attention" : "Routine shipping update" ],
           confidence: 0.88,
           action_required: exception,
@@ -223,7 +223,7 @@ module Carnelian
       end
 
       if promotion_signal?
-        return passive_decision("promotion", "Promotional mail suppressed", score: 5)
+        return passive_decision("Promotional mail suppressed", score: 5)
       end
 
       if google_account_security_signal?
@@ -244,9 +244,9 @@ module Carnelian
         return decision(
           destination: "focus",
           urgency: "P1",
-          category: "ops",
+          category: nil,
           score: 92,
-          labels: [ "Focus", "Ops" ],
+          labels: [],
           reasons: [ "Operational alert needs attention" ],
           confidence: 0.9,
           action_required: true,
@@ -258,9 +258,9 @@ module Carnelian
         return decision(
           destination: "focus",
           urgency: "P2",
-          category: "actionable",
+          category: nil,
           score: 82,
-          labels: [ "Focus", "Money" ],
+          labels: [],
           reasons: [ "Payment or invoice action required" ],
           confidence: 0.85,
           action_required: true,
@@ -272,9 +272,9 @@ module Carnelian
         return decision(
           destination: "focus",
           urgency: "P2",
-          category: "actionable",
+          category: nil,
           score: 80,
-          labels: [ "Focus", "People" ],
+          labels: [],
           reasons: [ "LinkedIn direct message" ],
           confidence: 0.9,
           action_required: true,
@@ -283,7 +283,7 @@ module Carnelian
       end
 
       if linkedin_dms_only? && linkedin_address?
-        return passive_decision("promotion", "LinkedIn noise suppressed", score: 5)
+        return passive_decision("LinkedIn noise suppressed", score: 5)
       end
 
       if briefing_signal?
@@ -305,9 +305,9 @@ module Carnelian
         return decision(
           destination: "focus",
           urgency: score >= 85 ? "P1" : "P2",
-          category: score >= 70 ? "actionable" : "important",
+          category: nil,
           score: score,
-          labels: [ "Focus", "People" ],
+          labels: [],
           reasons: reasons,
           confidence: 0.75,
           action_required: true,
@@ -318,9 +318,9 @@ module Carnelian
       decision(
         destination: "hold",
         urgency: "P4",
-        category: "reference",
+        category: nil,
         score: 35,
-        labels: [ "Hold" ],
+        labels: [],
         reasons: [ "Unknown sender; deferred to Hold by default" ],
         confidence: 0.6,
         action_required: false,
@@ -336,11 +336,8 @@ module Carnelian
       urgency = destination == "focus" ? "P2" : (destination == "suspect" ? "P1" : "P4")
       category =
         case destination
-        when "briefing" then "newsletter"
-        when "suspect" then "security"
-        when "mute" then "promotion"
-        when "focus" then "important"
-        else "reference"
+        when "briefing" then "Digests"
+        when "suspect" then "Security"
         end
 
       decision(
@@ -370,11 +367,11 @@ module Carnelian
       )
     end
 
-    def passive_decision(category, reason, score:)
+    def passive_decision(reason, score:)
       decision(
         destination: "mute",
         urgency: "P4",
-        category: category,
+        category: nil,
         score: score,
         labels: [],
         reasons: [ reason ],
