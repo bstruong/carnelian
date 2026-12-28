@@ -78,4 +78,27 @@ class RoutingServiceTest < ActiveSupport::TestCase
     assert_equal "briefing", @router.normalize_destination("news")
     assert_equal "focus", @router.normalize_destination("inbox")
   end
+
+  test "apply records only labels that exist in the account" do
+    @account.client.available_labels = @account.client.get_labels - [ "Digests" ]
+    @router = Carnelian::RoutingService.new(@account)
+
+    result = @router.apply!(@message, labels: [ "Digests", "Security" ])
+
+    assert_equal [ "Security" ], result[:add_labels]
+    assert_not_includes @message.reload.remote_labels_data, "Digests"
+    assert_includes @message.remote_labels_data, "Security"
+    log = @account.client.applied_labels_log.last
+    assert_equal [ "Security" ], log[:add_labels]
+  end
+
+  test "apply does not record a missing label as applied" do
+    @account.client.available_labels = %w[INBOX UNREAD Security]
+    @router = Carnelian::RoutingService.new(@account)
+
+    result = @router.apply!(@message, labels: [ "DoesNotExistFlat" ])
+
+    assert_empty result[:add_labels]
+    assert_not_includes @message.reload.remote_labels_data, "DoesNotExistFlat"
+  end
 end

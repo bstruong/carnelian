@@ -120,4 +120,17 @@ class TriageServiceTest < ActiveSupport::TestCase
     assert_operator stat.seen_count, :>=, 1
     assert_equal 0, stat.focus_count
   end
+
+  test "auto-label does not record a Gmail label missing from the inbox" do
+    @account.settings_data = @account.settings_data.merge("auto_quarantine_phishing" => true)
+    @account.save!
+    @account.client.available_labels = @account.client.get_labels - [ "Security" ]
+    msg = @account.email_messages.find_by(remote_id: "msg-phishing-sec-002")
+
+    record = Carnelian::TriageService.new(msg).triage!
+
+    assert_equal "suspect", record.destination
+    assert_empty record.applied_labels_data
+    assert_not_includes msg.reload.remote_labels_data, "Security"
+  end
 end
