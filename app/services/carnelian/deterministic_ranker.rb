@@ -161,6 +161,36 @@ module Carnelian
         return passive_decision("spam", "Spam label detected", score: 0)
       end
 
+      # Job alerts and ATS confirmations beat receipt/shipping so Indeed digests
+      # and "Thanks for applying" mail are not filed as purchases or deliveries.
+      if job_alert_signal?
+        return decision(
+          destination: "briefing",
+          urgency: "P4",
+          category: "Digests",
+          score: 15,
+          labels: [ "Digests" ],
+          reasons: [ "Job alert digest" ],
+          confidence: 0.9,
+          action_required: false,
+          needs_approval: false
+        )
+      end
+
+      if application_status_signal?
+        return decision(
+          destination: "hold",
+          urgency: "P4",
+          category: "Applications",
+          score: 30,
+          labels: [ "Applications" ],
+          reasons: [ "Job application status / ATS confirmation" ],
+          confidence: 0.88,
+          action_required: false,
+          needs_approval: false
+        )
+      end
+
       # Receipts and shipping beat promotions so Amazon/Audible transaction mail
       # is not buried by deal language or Gmail's Promotions bucket.
       if receipt_signal?
@@ -188,34 +218,6 @@ module Carnelian
           reasons: [ exception ? "Shipping exception needs attention" : "Routine shipping update" ],
           confidence: 0.88,
           action_required: exception,
-          needs_approval: false
-        )
-      end
-
-      if job_alert_signal?
-        return decision(
-          destination: "briefing",
-          urgency: "P4",
-          category: "Digests",
-          score: 15,
-          labels: [ "Digests" ],
-          reasons: [ "Job alert digest" ],
-          confidence: 0.9,
-          action_required: false,
-          needs_approval: false
-        )
-      end
-
-      if application_status_signal?
-        return decision(
-          destination: "hold",
-          urgency: "P4",
-          category: "Applications",
-          score: 30,
-          labels: [ "Applications" ],
-          reasons: [ "Job application status / ATS confirmation" ],
-          confidence: 0.88,
-          action_required: false,
           needs_approval: false
         )
       end
