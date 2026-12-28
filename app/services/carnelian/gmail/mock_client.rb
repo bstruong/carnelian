@@ -83,7 +83,8 @@ module Carnelian
         raise ArgumentError, "Carnelian must not remove Gmail system labels: #{forbidden.join(', ')}" if forbidden.any?
 
         names = list_labels.to_h { |row| [ row[:gmail_label_id], row[:name] ] }
-        protected = remove_ids.select { |id| Carnelian::GmailLabels.protected_name?(names[id]) }
+        protected_name = account ? account.method(:protected_label_name?) : Carnelian::GmailLabels.method(:protected_name?)
+        protected = remove_ids.select { |id| protected_name.call(names[id]) }
         raise ArgumentError, "Carnelian must not remove protected labels: #{protected.join(', ')}" if protected.any?
 
         add_ids.select! { |id| names.key?(id) }

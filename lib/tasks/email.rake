@@ -211,6 +211,38 @@ namespace :email do
     puts "\nRun `bin/rails email:sync[#{account.id}]` or start the web server to begin triaging!"
   end
 
+  desc "List synced Gmail labels and category mappings for an account"
+  task :list_gmail_labels, [ :identifier ] => :environment do |_t, args|
+    account = EmailAccount.find_by(id: args[:identifier]) || EmailAccount.find_by(email: args[:identifier])
+    abort "No email account found." unless account
+
+    Carnelian::LabelInventorySync.new(account).sync!
+    puts "Synced labels for account #{account.id}:"
+    account.gmail_labels.order(:name).each { |label| puts "  #{label.gmail_label_id}\t#{label.name}" }
+    puts "Category mappings:"
+    account.category_label_mappings.order(:internal_category).each do |mapping|
+      puts "  #{mapping.internal_category}\t#{mapping.gmail_label_id || 'NULL'}"
+    end
+  end
+
+  desc "Map an internal category to an existing Gmail label_id (or clear with blank id)"
+  task :map_category_label, [ :identifier, :category, :gmail_label_id ] => :environment do |_t, args|
+    account = EmailAccount.find_by(id: args[:identifier]) || EmailAccount.find_by(email: args[:identifier])
+    abort "No email account found." unless account
+
+    mapping = account.map_category_label!(args[:category], args[:gmail_label_id])
+    puts "#{mapping.internal_category} -> #{mapping.gmail_label_id || 'NULL'}"
+  end
+
+  desc "Suggest category label_ids from current inventory names without writing mappings"
+  task :suggest_category_labels, [ :identifier ] => :environment do |_t, args|
+    account = EmailAccount.find_by(id: args[:identifier]) || EmailAccount.find_by(email: args[:identifier])
+    abort "No email account found." unless account
+
+    Carnelian::LabelInventorySync.new(account).sync!
+    account.suggested_category_labels.each { |category, label_id| puts "#{category}\t#{label_id}" }
+  end
+
   desc "List all registered email accounts in Carnelian"
   task list_accounts: :environment do
     accounts = EmailAccount.order(:id)

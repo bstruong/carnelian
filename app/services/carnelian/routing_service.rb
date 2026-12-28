@@ -164,7 +164,7 @@ module Carnelian
 
     def protected_label_id?(label_id)
       name = account.gmail_labels.find_by(gmail_label_id: label_id)&.name
-      Carnelian::GmailLabels.protected_name?(name)
+      account.protected_label_name?(name)
     end
   end
 end
