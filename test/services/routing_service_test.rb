@@ -40,6 +40,8 @@ class RoutingServiceTest < ActiveSupport::TestCase
     assert_equal [ "Security" ], @router.labels_for_destination("suspect", suggested: [ "Suspect" ])
     assert_empty @router.labels_for_destination("mute", suggested: [ "Ignore" ])
     assert_empty @router.labels_for_destination("focus", suggested: [ "Focus", "People" ])
+    assert_equal [ "Interviews" ], @router.labels_for_destination("focus", suggested: [ "Interviews" ])
+    assert_equal [ "Events" ], @router.labels_for_destination("hold", suggested: [ "Events" ])
   end
 
   test "client rejects INBOX or UNREAD removals" do

@@ -105,6 +105,32 @@ module Carnelian
       /@[^@]*\.bamboohr\.com\z/i
     ].freeze
 
+    INTERVIEW_CONTENT_PATTERNS = [
+      /\bcoderpad\b/i, /\btake[-\s]?home\b/i,
+      /\bschedule (your |an |the )?(interview|onsite)\b/i,
+      /\binterview (time|slot|confirmation|invite|invitation)\b/i,
+      /\bconfirm your interview\b/i
+    ].freeze
+
+    MOCK_INTERVIEW_PATTERNS = [
+      /tryexponent\.com/i,
+      /\bmock[-\s]?interviews?\b/i,
+      /\bpractice interviews?\b/i
+    ].freeze
+
+    EVENT_SENDER_PATTERNS = [
+      /luma-mail\.com\z/i,
+      /@lu\.ma\z/i,
+      /meetup\.com\z/i,
+      /eventbrite\.com\z/i
+    ].freeze
+
+    EVENT_CONTENT_PATTERNS = [
+      /\bmeetup\b/i,
+      /\beventbrite\b/i,
+      /\bcommunity event\b/i
+    ].freeze
+
     ATS_STATUS_CONTENT_PATTERNS = [
       /thank(s| you) for (your )?appl(y|ying|ication)/i,
       /application (has been )?received/i,
@@ -186,6 +212,34 @@ module Carnelian
           labels: [ "Applications" ],
           reasons: [ "Job application status / ATS confirmation" ],
           confidence: 0.88,
+          action_required: false,
+          needs_approval: false
+        )
+      end
+
+      if interview_signal?
+        return decision(
+          destination: "focus",
+          urgency: "P2",
+          category: "Interviews",
+          score: 84,
+          labels: [ "Interviews" ],
+          reasons: [ "Interview scheduling, take-home, or calendar invitation" ],
+          confidence: 0.88,
+          action_required: true,
+          needs_approval: false
+        )
+      end
+
+      if event_signal?
+        return decision(
+          destination: "hold",
+          urgency: "P4",
+          category: "Events",
+          score: 28,
+          labels: [ "Events" ],
+          reasons: [ "Event invitation or reminder" ],
+          confidence: 0.86,
           action_required: false,
           needs_approval: false
         )
@@ -476,6 +530,32 @@ module Carnelian
 
     def file_job_applications?
       truthy?(account.settings_data["file_job_applications"])
+    end
+
+    def interview_signal?
+      return false if mock_interview_signal?
+
+      address = SenderRule.extract_address(email_message.sender)
+      return true if address.match?(/coderpad\.io\z/i)
+      return true if INTERVIEW_CONTENT_PATTERNS.any? { |pattern| content.match?(pattern) }
+
+      calendar_invitation? && content.match?(/interview|onsite|on-site|coderpad|take[-\s]?home/i)
+    end
+
+    def mock_interview_signal?
+      MOCK_INTERVIEW_PATTERNS.any? { |pattern| content.match?(pattern) }
+    end
+
+    def event_signal?
+      address = SenderRule.extract_address(email_message.sender)
+      return true if EVENT_SENDER_PATTERNS.any? { |pattern| address.match?(pattern) }
+
+      EVENT_CONTENT_PATTERNS.any? { |pattern| content.match?(pattern) }
+    end
+
+    def calendar_invitation?
+      headers["Content-Type"].to_s.match?(/text\/calendar/i) ||
+        email_message.subject.to_s.match?(/\A(invitation|updated invitation):/i)
     end
 
     def application_status_signal?
