@@ -76,6 +76,27 @@ module Carnelian
         true
       end
 
+      def apply_label_ids(remote_id:, add_ids: [], remove_ids: [])
+        add_ids = Array(add_ids).map(&:to_s).uniq
+        remove_ids = Array(remove_ids).map(&:to_s).uniq
+        forbidden = remove_ids & Client::FORBIDDEN_REMOVE_LABELS
+        raise ArgumentError, "Carnelian must not remove Gmail system labels: #{forbidden.join(', ')}" if forbidden.any?
+
+        names = list_labels.to_h { |row| [ row[:gmail_label_id], row[:name] ] }
+        protected = remove_ids.select { |id| Carnelian::GmailLabels.protected_name?(names[id]) }
+        raise ArgumentError, "Carnelian must not remove protected labels: #{protected.join(', ')}" if protected.any?
+
+        add_ids.select! { |id| names.key?(id) }
+        remove_ids.select! { |id| names.key?(id) }
+        @applied_labels_log << { remote_id: remote_id, add_labels: add_ids, remove_labels: remove_ids, applied_at: Time.current }
+
+        msg = @messages.find { |m| m[:remote_id] == remote_id }
+        current = msg ? Array(msg[:remote_labels]) : []
+        confirmed = (current + add_ids - remove_ids).uniq
+        msg[:remote_labels] = confirmed if msg
+        confirmed
+      end
+
       def batch_add_inbox(remote_ids)
         batch_add_labels(remote_ids, add_labels: [ "INBOX" ])
       end
