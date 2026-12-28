@@ -387,11 +387,17 @@ module Carnelian
     def from_sender_rule(rule)
       destination = Carnelian::RoutingService.new(account).normalize_destination(rule.destination)
       labels = Carnelian::RoutingService.new(account).labels_for_destination(destination)
+      target = rule.target_label.to_s.presence
+      labels = (labels + [ target ]).uniq if target
       urgency = destination == "focus" ? "P2" : (destination == "suspect" ? "P1" : "P4")
       category =
-        case destination
-        when "briefing" then "Digests"
-        when "suspect" then "Security"
+        if target && SenderRule::TARGET_LABELS.include?(target)
+          target
+        else
+          case destination
+          when "briefing" then "Digests"
+          when "suspect" then "Security"
+          end
         end
 
       decision(

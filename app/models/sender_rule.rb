@@ -4,6 +4,7 @@ class SenderRule < ApplicationRecord
   MATCH_TYPES = %w[email domain].freeze
   DESTINATIONS = Carnelian::RoutingService::DESTINATIONS
   SOURCES = %w[manual correction].freeze
+  TARGET_LABELS = (Carnelian::GmailLabels::CATEGORIES - %w[Recruiters]).freeze
 
   belongs_to :email_account
 
@@ -12,9 +13,11 @@ class SenderRule < ApplicationRecord
   validates :destination, inclusion: { in: DESTINATIONS }
   validates :source, inclusion: { in: SOURCES }
   validates :pattern, uniqueness: { scope: :email_account_id }
+  validates :target_label, inclusion: { in: TARGET_LABELS }, allow_blank: true
 
   before_validation :normalize_pattern
   before_validation :normalize_destination
+  before_validation :normalize_target_label
 
   scope :recent, -> { order(updated_at: :desc) }
 
@@ -29,7 +32,7 @@ class SenderRule < ApplicationRecord
       rules.find { |r| r.match_type == "domain" && domain.present? && r.pattern == "@#{domain}" }
   end
 
-  def self.upsert_for!(account, sender:, destination:, source: "manual")
+  def self.upsert_for!(account, sender:, destination:, source: "manual", target_label: nil)
     address = extract_address(sender)
     raise ArgumentError, "sender address required" if address.blank?
 
@@ -37,6 +40,7 @@ class SenderRule < ApplicationRecord
     rule.match_type = "email"
     rule.destination = destination.to_s
     rule.source = source.to_s
+    rule.target_label = target_label if target_label
     rule.save!
     rule
   end
@@ -61,5 +65,9 @@ class SenderRule < ApplicationRecord
 
   def normalize_destination
     self.destination = Carnelian::RoutingService::LEGACY_DESTINATION_MAP.fetch(destination.to_s, destination.to_s)
+  end
+
+  def normalize_target_label
+    self.target_label = target_label.to_s.strip.presence
   end
 end
