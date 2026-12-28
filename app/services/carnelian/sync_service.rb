@@ -11,6 +11,7 @@ module Carnelian
     # Incremental by default. Pass full: true to ignore the history cursor and
     # pull a bounded Gmail search (training backfill / first load).
     def sync!(limit: 25, query: nil, full: false)
+      Carnelian::LabelInventorySync.new(account).sync!
       client = account.client
       history = full ? nil : incremental_history(client, limit)
       search_query = query.presence || "newer_than:90d"

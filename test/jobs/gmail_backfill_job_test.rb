@@ -10,6 +10,7 @@ class GmailBackfillJobTest < ActiveJob::TestCase
     def fetch_history(**); raise Net::OpenTimeout, "execution expired"; end
     def current_history_id; "1"; end
     def apply_labels(*); []; end
+    def list_labels; []; end
     def reset!; end
   end
 

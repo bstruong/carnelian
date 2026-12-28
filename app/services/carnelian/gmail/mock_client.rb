@@ -4,7 +4,7 @@ module Carnelian
   module Gmail
     class MockClient
       attr_reader :account, :applied_labels_log, :missing_labels
-      attr_writer :label_name_by_id, :available_labels
+      attr_writer :label_name_by_id, :available_labels, :listed_labels
 
       def initialize(account = nil)
         @account = account
@@ -105,6 +105,16 @@ module Carnelian
         @available_labels || default_label_names
       end
 
+      def list_labels
+        return Array(@listed_labels) if @listed_labels
+
+        label_name_by_id.filter_map do |id, name|
+          next if system_label?(name)
+
+          { gmail_label_id: id.to_s, name: name.to_s }
+        end
+      end
+
       # Default IDs mirror live Watchtower catalog shapes (Label_N for user labels).
       def label_name_by_id
         @label_name_by_id ||= {
@@ -135,6 +145,7 @@ module Carnelian
         @applied_labels_log.clear
         @label_name_by_id = nil
         @available_labels = nil
+        @listed_labels = nil
         @messages = default_fixtures
       end
 
