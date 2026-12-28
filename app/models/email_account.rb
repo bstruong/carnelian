@@ -155,4 +155,30 @@ class EmailAccount < ApplicationRecord
       category_label_mappings.find_or_create_by!(internal_category: category)
     end
   end
+
+  def map_category_label!(category, gmail_label_id)
+    seed_null_category_mappings!
+    key = Carnelian::InternalCategories.normalize(category)
+    raise ArgumentError, "unknown internal category" if key.blank?
+
+    mapping = category_label_mappings.find_by!(internal_category: key)
+    mapping.update!(gmail_label_id: gmail_label_id.presence)
+    mapping
+  end
+
+  def suggested_category_labels
+    gmail_labels.each_with_object({}) do |label, memo|
+      key = Carnelian::InternalCategories.normalize(label.name)
+      memo[key] ||= label.gmail_label_id if key
+    end
+  end
+
+  def protected_label_prefixes
+    Array(settings_data["protected_label_prefixes"].presence || Carnelian::GmailLabels::PROTECTED_PREFIXES)
+  end
+
+  def protected_label_name?(name)
+    n = name.to_s
+    protected_label_prefixes.any? { |prefix| n == prefix || n.start_with?("#{prefix}/") }
+  end
 end
