@@ -4,7 +4,7 @@ module Carnelian
   module Gmail
     class MockClient
       attr_reader :account, :applied_labels_log, :missing_labels
-      attr_writer :label_name_by_id
+      attr_writer :label_name_by_id, :available_labels
 
       def initialize(account = nil)
         @account = account
@@ -54,7 +54,7 @@ module Carnelian
 
         known = get_labels
         requested = (Array(add_labels) + Array(remove_labels)).map(&:to_s).uniq
-        @missing_labels = requested.reject { |name| known.include?(name) }
+        @missing_labels = requested.reject { |name| known.include?(name) || system_label?(name) }
         resolved_add = Array(add_labels).map(&:to_s) - @missing_labels
         resolved_remove = Array(remove_labels).map(&:to_s) - @missing_labels
 
@@ -102,21 +102,7 @@ module Carnelian
       end
 
       def get_labels
-        [
-          "INBOX",
-          "UNREAD",
-          "Employers",
-          "Keep",
-          "Keep/Offers-Contracts",
-          *Carnelian::GmailLabels::CATEGORIES,
-          *Carnelian::GmailLabels::LEGACY,
-          "Suspect",
-          "Money",
-          "Action/P1-Urgent",
-          "Action/P2-Pending",
-          "Finance/Invoices",
-          "Homelab/Alerts"
-        ]
+        @available_labels || default_label_names
       end
 
       # Default IDs mirror live Watchtower catalog shapes (Label_N for user labels).
@@ -148,10 +134,35 @@ module Carnelian
       def reset!
         @applied_labels_log.clear
         @label_name_by_id = nil
+        @available_labels = nil
         @messages = default_fixtures
       end
 
       private
+
+      def system_label?(name)
+        %w[INBOX UNREAD SENT SPAM STARRED IMPORTANT CATEGORY_PERSONAL CATEGORY_SOCIAL
+           CATEGORY_PROMOTIONS CATEGORY_UPDATES CATEGORY_FORUMS].include?(name.to_s)
+      end
+
+      def default_label_names
+        [
+          "INBOX",
+          "UNREAD",
+          "SENT",
+          "Employers",
+          "Keep",
+          "Keep/Offers-Contracts",
+          *Carnelian::GmailLabels::CATEGORIES,
+          *Carnelian::GmailLabels::LEGACY,
+          "Suspect",
+          "Money",
+          "Action/P1-Urgent",
+          "Action/P2-Pending",
+          "Finance/Invoices",
+          "Homelab/Alerts"
+        ]
+      end
 
       def default_fixtures
         [

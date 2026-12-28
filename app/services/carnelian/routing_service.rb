@@ -59,9 +59,12 @@ module Carnelian
 
     # Label-only: never removes or restores INBOX/UNREAD.
     # L8: when previously_applied is given, remove only prior ∩ managed (never protected).
+    # Apply and record only labels that already exist on this account — never create.
     def apply!(email_message, labels:, previously_applied: nil)
+      present = existing_label_names
       taxonomy_labels = remap_suggested_labels(labels)
       gmail_add = taxonomy_labels.reject { |n| Carnelian::GmailLabels.protected_name?(n) }
+                                 .select { |n| present.include?(n) }
       managed_labels = managed_gmail_labels
       removable =
         if previously_applied.nil?
@@ -70,6 +73,7 @@ module Carnelian
           Array(previously_applied).map(&:to_s) & managed_labels
         end
       remove_labels = (removable - gmail_add).reject { |n| Carnelian::GmailLabels.protected_name?(n) }
+                                            .select { |n| present.include?(n) }
 
       account.client.apply_labels(
         remote_id: email_message.remote_id,
@@ -77,12 +81,20 @@ module Carnelian
         remove_labels: remove_labels
       )
 
+      missing = Array(account.client.missing_labels).map(&:to_s)
+      applied = gmail_add - missing
+      removed = remove_labels - missing
+
       current = email_message.remote_labels_data
       email_message.update!(
-        remote_labels_data: (current + gmail_add - remove_labels).uniq
+        remote_labels_data: (current + applied - removed).uniq
       )
 
-      { add_labels: gmail_add, remove_labels: remove_labels }
+      { add_labels: applied, remove_labels: removed }
+    end
+
+    def existing_label_names
+      @existing_label_names ||= Array(account.client.get_labels).map(&:to_s)
     end
 
     def managed_gmail_labels
