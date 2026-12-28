@@ -3,7 +3,7 @@
 module Carnelian
   # Deterministic rank → route, then optional async LLM enrichment.
   class TriageService
-    CLASSIFICATION_VERSION = "v9"
+    CLASSIFICATION_VERSION = "v10"
 
     attr_reader :email_message, :account
 
@@ -62,7 +62,32 @@ module Carnelian
         resolved_at: passive_result?(decision, needs_approval) ? Time.current : nil,
         classification_version: CLASSIFICATION_VERSION
       )
-      record.save!
+      begin
+        record.save!
+      rescue ActiveRecord::RecordNotUnique
+        record = email_message.reload.triage_record
+        record.assign_attributes(
+          category: decision.category,
+          urgency: decision.urgency,
+          confidence: decision.confidence,
+          action_required: decision.action_required,
+          summary: decision.reasons.first.to_s,
+          suggested_labels_data: decision.suggested_labels,
+          applied_labels_data: applied_labels,
+          risk_indicators_data: destination == "suspect" ? decision.reasons : [],
+          action_items_data: [],
+          status: status,
+          destination: destination,
+          left_inbox: left_inbox,
+          rank_score: decision.score,
+          reasons_data: decision.reasons,
+          model_id: "deterministic",
+          queue_state: queue_state_for(decision, needs_approval),
+          resolved_at: passive_result?(decision, needs_approval) ? Time.current : nil,
+          classification_version: CLASSIFICATION_VERSION
+        )
+        record.save!
+      end
 
       SenderStat.record_sighting!(account, email_message.sender, focus: destination == "focus")
 
