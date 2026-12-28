@@ -370,6 +370,38 @@ class DeterministicRankerTest < ActiveSupport::TestCase
     assert_equal "promotion", deal_decision.category
     assert_equal "mute", deal_decision.destination
   end
+  test "Indeed job alerts with receipt language stay Digests" do
+    msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-indeed-receipt-words",
+      sender: "Indeed <donotreply@jobalert.indeed.com>",
+      subject: "Software Engineer at Example Co. 5 more",
+      body_plain: "Your daily receipt of new roles. These jobs were delivered to your inbox."
+    )
+
+    decision = Carnelian::DeterministicRanker.new(msg).rank
+    assert_equal "Digests", decision.category
+    assert_equal "briefing", decision.destination
+    assert_not_equal "receipt", decision.category
+    assert_not_equal "shipping", decision.category
+  end
+
+  test "Thanks for applying is Applications even with shipping language" do
+    msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "r-ats-thanks-applying",
+      sender: "Acme Careers <no-reply@acme.greenhouse.io>",
+      subject: "Thanks for applying to Acme",
+      body_plain: "We received your application. A confirmation receipt was delivered to this address."
+    )
+
+    decision = Carnelian::DeterministicRanker.new(msg).rank
+    assert_equal "Applications", decision.category
+    assert_equal "hold", decision.destination
+    assert_not_equal "receipt", decision.category
+    assert_not_equal "shipping", decision.category
+  end
+
   test "Google account security alerts hold as security not Ops Focus" do
     msg = EmailMessage.create!(
       email_account: @account,
