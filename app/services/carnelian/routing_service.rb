@@ -57,40 +57,38 @@ module Carnelian
       LEGACY_DESTINATION_MAP.fetch(key, key)
     end
 
-    # Label-only: never removes or restores INBOX/UNREAD.
-    # L8: when previously_applied is given, remove only prior ∩ managed (never protected).
-    # Apply and record only labels that already exist on this account — never create.
+    # Resolve Gmail writes by mapped label_id. NULL mappings skip labeling.
     def apply!(email_message, labels:, previously_applied: nil)
-      present = existing_label_names
-      taxonomy_labels = remap_suggested_labels(labels)
-      gmail_add = taxonomy_labels.reject { |n| Carnelian::GmailLabels.protected_name?(n) }
-                                 .select { |n| present.include?(n) }
-      managed_labels = managed_gmail_labels
-      removable =
-        if previously_applied.nil?
-          managed_labels
-        else
-          Array(previously_applied).map(&:to_s) & managed_labels
-        end
-      remove_labels = (removable - gmail_add).reject { |n| Carnelian::GmailLabels.protected_name?(n) }
-                                            .select { |n| present.include?(n) }
+      account.seed_null_category_mappings!
+      add_ids = mapped_label_ids(labels)
+      managed_ids = mapped_label_ids(Carnelian::InternalCategories::ALL)
+      prior_ids = resolve_applied_ids(previously_applied)
+      removable = previously_applied.nil? ? managed_ids : (prior_ids & managed_ids)
+      remove_ids = (removable - add_ids).reject { |id| protected_label_id?(id) }
+      add_ids = add_ids.reject { |id| protected_label_id?(id) }
 
-      account.client.apply_labels(
-        remote_id: email_message.remote_id,
-        add_labels: gmail_add,
-        remove_labels: remove_labels
-      )
+      confirmed = []
+      unless add_ids.empty? && remove_ids.empty?
+        confirmed = Array(account.client.apply_label_ids(remote_id: email_message.remote_id, add_ids: add_ids, remove_ids: remove_ids)).map(&:to_s)
+      end
 
-      missing = Array(account.client.missing_labels).map(&:to_s)
-      applied = gmail_add - missing
-      removed = remove_labels - missing
+      applied = add_ids.select { |id| confirmed.include?(id) }
+      removed = remove_ids.reject { |id| confirmed.include?(id) }
 
-      current = email_message.remote_labels_data
-      email_message.update!(
-        remote_labels_data: (current + applied - removed).uniq
-      )
+      if applied.any? || removed.any?
+        current = email_message.remote_labels_data
+        email_message.update!(remote_labels_data: (current + applied - removed).uniq)
+      end
 
       { add_labels: applied, remove_labels: removed }
+    end
+
+    def mapped_label_ids(labels)
+      Array(labels).filter_map { |label|
+        category = Carnelian::InternalCategories.normalize(label)
+        id = category && account.category_label_mappings.find_by(internal_category: category)&.gmail_label_id
+        id if id.present? && account.gmail_labels.exists?(gmail_label_id: id)
+      }.uniq
     end
 
     def existing_label_names
@@ -154,6 +152,19 @@ module Carnelian
 
     def remap_suggested_labels(labels)
       Array(labels).compact.map(&:to_s).filter_map { |name| LEGACY_LABEL_REMAP.key?(name) ? LEGACY_LABEL_REMAP[name] : name }.uniq
+    end
+
+    def resolve_applied_ids(values)
+      Array(values).map(&:to_s).filter_map do |value|
+        next value if account.gmail_labels.exists?(gmail_label_id: value)
+
+        account.gmail_labels.find_by(name: value)&.gmail_label_id
+      end
+    end
+
+    def protected_label_id?(label_id)
+      name = account.gmail_labels.find_by(gmail_label_id: label_id)&.name
+      Carnelian::GmailLabels.protected_name?(name)
     end
   end
 end

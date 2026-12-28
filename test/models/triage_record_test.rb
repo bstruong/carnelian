@@ -35,8 +35,7 @@ class TriageRecordTest < ActiveSupport::TestCase
     assert_not @record.left_inbox
 
     log = @account.client.applied_labels_log
-    assert_equal 1, log.size
-    assert_equal "rem-tr-1", log.first[:remote_id]
+    assert_empty log
   end
 
   test "rejecting record updates status and records feedback" do
@@ -51,7 +50,7 @@ class TriageRecordTest < ActiveSupport::TestCase
     @record.correct!(new_labels: [ "Digests" ], feedback: "Moved to Digests")
 
     assert_equal TriageRecord::STATUS_USER_CORRECTED, @record.status
-    assert_equal [ "Digests" ], @record.applied_labels_data
+    assert_empty @record.applied_labels_data
     assert_equal "Moved to Digests", @record.user_feedback
   end
 
