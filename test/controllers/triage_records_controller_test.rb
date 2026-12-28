@@ -42,7 +42,7 @@ class TriageRecordsControllerTest < ActionDispatch::IntegrationTest
     post correct_triage_record_path(@record, labels: "Finance/Invoices, Action/P2-Pending", feedback: "Tax filing")
     assert_redirected_to root_path(account_id: @account.id)
     assert_equal TriageRecord::STATUS_USER_CORRECTED, @record.reload.status
-    assert_equal [ "Finance/Invoices", "Action/P2-Pending" ], @record.applied_labels_data
+    assert_empty @record.applied_labels_data
     assert_equal "Tax filing", @record.user_feedback
   end
 

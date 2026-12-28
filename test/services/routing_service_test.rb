@@ -6,6 +6,7 @@ class RoutingServiceTest < ActiveSupport::TestCase
   setup do
     Carnelian::Gmail::Factory.reset_mock!
     @account = EmailAccount.create!(name: "Routing", email: "routing@example.com")
+    Carnelian::LabelInventorySync.new(@account).sync!
     @message = EmailMessage.create!(
       email_account: @account,
       remote_id: "route-1",
@@ -17,15 +18,12 @@ class RoutingServiceTest < ActiveSupport::TestCase
   end
 
   test "apply never removes INBOX or UNREAD" do
+    map_digests!
     result = @router.apply!(@message, labels: [ "Digests" ])
 
-    assert_equal [ "Digests" ], result[:add_labels]
+    assert_equal [ "Label_8" ], result[:add_labels]
     assert_empty(result[:remove_labels] & %w[INBOX UNREAD])
-    assert_not_includes result[:remove_labels], "Digests"
-    assert_equal [ "Digests", "INBOX", "UNREAD" ], @message.reload.remote_labels_data.sort
-
-    log = @account.client.applied_labels_log.last
-    assert_empty(log[:remove_labels] & %w[INBOX UNREAD])
+    assert_equal [ "INBOX", "Label_8", "UNREAD" ], @message.reload.remote_labels_data.sort
   end
 
   test "destination_for maps briefing phishing hold and focus" do
@@ -65,14 +63,16 @@ class RoutingServiceTest < ActiveSupport::TestCase
   end
 
   test "apply removes only previously applied managed labels" do
+    map_digests!
+    @account.category_label_mappings.find_by!(internal_category: "security").update!(gmail_label_id: "Label_31")
     result = @router.apply!(
       @message,
       labels: [ "Digests" ],
-      previously_applied: [ "Briefing", "Keep", "Employers/Acme" ]
+      previously_applied: [ "Label_31", "Keep", "Employers/Acme" ]
     )
 
-    assert_equal [ "Digests" ], result[:add_labels]
-    assert_equal [ "Briefing" ], result[:remove_labels]
+    assert_equal [ "Label_8" ], result[:add_labels]
+    assert_equal [ "Label_31" ], result[:remove_labels]
   end
 
   test "normalizes legacy destination keys" do
@@ -81,26 +81,45 @@ class RoutingServiceTest < ActiveSupport::TestCase
     assert_equal "focus", @router.normalize_destination("inbox")
   end
 
-  test "apply records only labels that exist in the account" do
-    @account.client.available_labels = @account.client.get_labels - [ "Digests" ]
-    @router = Carnelian::RoutingService.new(@account)
-
-    result = @router.apply!(@message, labels: [ "Digests", "Security" ])
-
-    assert_equal [ "Security" ], result[:add_labels]
-    assert_not_includes @message.reload.remote_labels_data, "Digests"
-    assert_includes @message.remote_labels_data, "Security"
-    log = @account.client.applied_labels_log.last
-    assert_equal [ "Security" ], log[:add_labels]
-  end
-
-  test "apply does not record a missing label as applied" do
-    @account.client.available_labels = %w[INBOX UNREAD Security]
-    @router = Carnelian::RoutingService.new(@account)
-
-    result = @router.apply!(@message, labels: [ "DoesNotExistFlat" ])
+  test "new accounts skip Gmail labeling until a category is mapped" do
+    result = @router.apply!(@message, labels: [ "Digests", "DoesNotExistFlat" ])
 
     assert_empty result[:add_labels]
-    assert_not_includes @message.reload.remote_labels_data, "DoesNotExistFlat"
+    assert_empty @account.client.applied_labels_log
+  end
+
+  test "apply resolves renamed labels by stored gmail_label_id" do
+    map_digests!
+    @account.gmail_labels.find_by!(gmail_label_id: "Label_8").update!(name: "Newsletters")
+
+    result = @router.apply!(@message, labels: [ "Digests" ])
+
+    assert_equal [ "Label_8" ], result[:add_labels]
+  end
+
+  test "deleted mapped label is not applied or recorded" do
+    map_digests!
+    @account.client.listed_labels = @account.client.list_labels.reject { |row| row[:gmail_label_id] == "Label_8" }
+    Carnelian::LabelInventorySync.new(@account).sync!
+
+    result = Carnelian::RoutingService.new(@account).apply!(@message, labels: [ "Digests" ])
+
+    assert_empty result[:add_labels]
+    assert_nil @account.category_label_mappings.find_by!(internal_category: "digests").gmail_label_id
+  end
+
+  test "apply skips mapped labels under a protected prefix" do
+    @account.gmail_labels.create!(gmail_label_id: "Label_keep", name: "Keep/Offers-Contracts")
+    @account.category_label_mappings.find_by!(internal_category: "digests").update_columns(gmail_label_id: "Label_keep")
+
+    result = @router.apply!(@message, labels: [ "Digests" ])
+
+    assert_empty result[:add_labels]
+  end
+
+  private
+
+  def map_digests!
+    @account.category_label_mappings.find_by!(internal_category: "digests").update!(gmail_label_id: "Label_8")
   end
 end

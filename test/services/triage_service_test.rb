@@ -74,8 +74,7 @@ class TriageServiceTest < ActiveSupport::TestCase
 
     applied_log = @account.client.applied_labels_log
     promo = applied_log.find { |l| l[:remote_id] == "msg-newsletter-promo-005" }
-    assert_not_nil promo
-    assert_empty(promo[:remove_labels] & %w[INBOX UNREAD])
+    assert_nil promo
   end
 
   test "sender training rule bypasses heuristics and routes immediately" do
@@ -109,7 +108,7 @@ class TriageServiceTest < ActiveSupport::TestCase
 
     assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
     assert_equal "suspect", record.destination
-    assert_includes record.applied_labels_data, "Security"
+    assert_empty record.applied_labels_data
   end
 
   test "records sender stats on triage" do
