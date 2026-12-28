@@ -53,6 +53,7 @@ Per-account toggles on the account settings page:
 | Variable | Purpose |
 |----------|---------|
 | `CARNELIAN_INFERENCE_URL` / `OPENAI_BASE_URL` | Chat completions base (default `http://127.0.0.1:8080/v1`) |
+| `CARNELIAN_INFERENCE_API_KEY` / `OPENAI_API_KEY` | Optional Bearer API key for inference; the first variable takes precedence |
 | `CARNELIAN_OFFLINE_MODE` | Use mock Gmail/inference clients (required for offline tests) |
 | `SOLID_QUEUE_IN_PUMA` | Run Solid Queue inside Puma (`bin/dev` defaults this to `1`) |
 | `NEXTCLOUD_URL` / `NEXTCLOUD_USER` / `NEXTCLOUD_PASSWORD` | Optional WebDAV export target |

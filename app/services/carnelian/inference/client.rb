@@ -22,9 +22,15 @@ module Carnelian
         ).to_s.chomp("/")
       end
 
-      def initialize(base_url: nil, timeout: 45)
+      def self.auth_headers(api_key = nil)
+        key = api_key.presence || ENV["CARNELIAN_INFERENCE_API_KEY"].presence || ENV["OPENAI_API_KEY"].presence
+        key ? { "Authorization" => "Bearer #{key}" } : {}
+      end
+
+      def initialize(base_url: nil, timeout: 45, api_key: nil)
         @base_url = (base_url.presence || self.class.resolved_base_url).chomp("/")
         @timeout = timeout
+        @auth_headers = self.class.auth_headers(api_key)
       end
 
       def chat_completion(model:, messages:, json_mode: true, temperature: 0.1, max_tokens: 450)
@@ -32,6 +38,7 @@ module Carnelian
           f.options.timeout = timeout
           f.options.open_timeout = 5
           f.headers["Content-Type"] = "application/json"
+          f.headers.update(@auth_headers)
           f.adapter Faraday.default_adapter
         end
 

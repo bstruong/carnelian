@@ -34,7 +34,16 @@ module Carnelian
           port = url.port || (url.scheme == "https" ? 443 : 80)
           socket = Socket.tcp(host, port, connect_timeout: 0.5)
           socket.close
-          true
+
+          headers = Client.auth_headers
+          return true if headers.empty?
+
+          conn = Faraday.new(url: Client.resolved_base_url, headers: headers) do |f|
+            f.options.timeout = 5
+            f.options.open_timeout = 0.5
+            f.adapter Faraday.default_adapter
+          end
+          conn.get("models").success?
         rescue StandardError
           false
         end
