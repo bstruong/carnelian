@@ -24,6 +24,7 @@ class TriageRecord < ApplicationRecord
   QUEUE_DISMISSED = "dismissed"
   QUEUE_STATES = [ QUEUE_OPEN, QUEUE_SNOOZED, QUEUE_DONE, QUEUE_DISMISSED ].freeze
 
+  validates :email_message_id, uniqueness: true
   validates :status, inclusion: { in: STATUSES }
   validates :queue_state, inclusion: { in: QUEUE_STATES }
   validates :destination, inclusion: { in: Carnelian::RoutingService::DESTINATIONS }, allow_nil: true

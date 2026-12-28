@@ -134,4 +134,16 @@ class TriageServiceTest < ActiveSupport::TestCase
     assert_empty record.applied_labels_data
     assert_not_includes msg.reload.remote_labels_data, "Security"
   end
+
+  test "triage stores classification version v10 and keeps one record per message" do
+    assert_equal "v10", Carnelian::TriageService::CLASSIFICATION_VERSION
+    msg = @account.email_messages.find_by(remote_id: "msg-invoice-fin-003")
+
+    first = Carnelian::TriageService.new(msg).triage!
+    second = Carnelian::TriageService.new(msg.reload).triage!
+
+    assert_equal "v10", first.classification_version
+    assert_equal first.id, second.id
+    assert_equal 1, TriageRecord.where(email_message_id: msg.id).count
+  end
 end
