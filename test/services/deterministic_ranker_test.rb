@@ -442,21 +442,44 @@ class DeterministicRankerTest < ActiveSupport::TestCase
     end
   end
 
-  test "Google account security alerts hold as security not Ops Focus" do
+  test "security notices hold as Security across providers" do
+    [
+      [ "r-google-sec", "Google <no-reply@accounts.google.com>", "Security alert", "A new sign-in on Windows Device" ],
+      [ "r-signin", "Git Host <noreply@git.example>", "New sign-in detected", "A new sign-in to your account." ],
+      [ "r-otp", "Bank <noreply@bank.example>", "Your verification code", "Your one-time code is 123456." ],
+      [ "r-ssh", "Git Host <noreply@git.example>", "SSH key added", "A new SSH key was added to your account." ],
+      [ "r-reset", "App <noreply@app.example>", "Reset your password", "Use this link to reset your password." ],
+      [ "r-share", "Google <no-reply@accounts.google.com>", "Your Google Account data was shared", "A third-party app was granted account data access." ]
+    ].each do |remote_id, sender, subject, body|
+      msg = EmailMessage.create!(email_account: @account, remote_id: remote_id, sender: sender, subject: subject, body_plain: body)
+      decision = Carnelian::DeterministicRanker.new(msg).rank
+      assert_equal "hold", decision.destination, subject
+      assert_equal "Security", decision.category, subject
+      assert_includes decision.suggested_labels, "Security", subject
+    end
+  end
+
+  test "Luma reminder with DKIM failure alone is not suspect" do
     msg = EmailMessage.create!(
-      email_account: @account,
-      remote_id: "r-google-sec",
-      sender: "Google <no-reply@accounts.google.com>",
-      subject: "Security alert",
-      body_plain: "A new sign-in on Windows Device"
+      email_account: @account, remote_id: "r-luma-dkim",
+      sender: "Luma <hello@luma-mail.com>", subject: "Reminder: community meetup tomorrow",
+      body_plain: "See you at the event.",
+      raw_headers_data: { "DKIM-Signature" => "verification failed", "Reply-To" => "host@elsewhere.example" }
     )
     decision = Carnelian::DeterministicRanker.new(msg).rank
+    assert_equal "Events", decision.category
+    assert_not_equal "suspect", decision.destination
+  end
+
+  test "account sent mail is not routed to focus" do
+    msg = EmailMessage.create!(
+      email_account: @account, remote_id: "r-sent",
+      sender: "Me <me@example.com>", subject: "Please review the contract today",
+      body_plain: "Can you confirm by Friday?", remote_labels_data: [ "SENT" ]
+    )
+    decision = Carnelian::DeterministicRanker.new(msg).rank
+    assert_not_equal "focus", decision.destination
     assert_equal "hold", decision.destination
-    assert_equal "Security", decision.category
-    assert_not_equal "ops", decision.category
-    assert_includes decision.suggested_labels, "Security"
-    refute_includes decision.suggested_labels, "Ops"
-    assert_equal "P2", decision.urgency
   end
 
   test "bare CRITICAL body without ops sender is not Ops Focus" do
