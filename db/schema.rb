@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_28_210548) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_214254) do
   create_table "analyze_chats", force: :cascade do |t|
     t.integer "email_account_id", null: false
     t.string "thread_id", null: false
@@ -109,6 +109,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_210548) do
     t.index ["email_account_id"], name: "index_gmail_backfills_on_email_account_id"
   end
 
+  create_table "gmail_labels", force: :cascade do |t|
+    t.integer "email_account_id", null: false
+    t.string "gmail_label_id", null: false
+    t.string "name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["email_account_id", "gmail_label_id"], name: "index_gmail_labels_on_email_account_id_and_gmail_label_id", unique: true
+    t.index ["email_account_id"], name: "index_gmail_labels_on_email_account_id"
+  end
+
   create_table "sender_rules", force: :cascade do |t|
     t.integer "email_account_id", null: false
     t.string "pattern", null: false
@@ -175,6 +185,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_210548) do
   add_foreign_key "digest_deliveries", "email_accounts"
   add_foreign_key "email_messages", "email_accounts"
   add_foreign_key "gmail_backfills", "email_accounts"
+  add_foreign_key "gmail_labels", "email_accounts"
   add_foreign_key "sender_rules", "email_accounts"
   add_foreign_key "sender_stats", "email_accounts"
   add_foreign_key "triage_records", "email_accounts"
