@@ -143,6 +143,20 @@ module Carnelian
         Array(res.labels).map(&:name)
       end
 
+      # Read-only user-label inventory: immutable id + current display name.
+      def list_labels
+        res = @service.list_user_labels("me")
+        Array(res.labels).filter_map do |lbl|
+          next if lbl.type.to_s == "system"
+
+          id = lbl.id.to_s
+          name = lbl.name.to_s
+          next if id.blank? || name.blank?
+
+          { gmail_label_id: id, name: name }
+        end
+      end
+
       # Gmail message labelIds are opaque (Label_N). Map id → exact name for
       # catalog scans that store either form in remote_labels_data.
       def label_name_by_id

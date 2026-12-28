@@ -9,6 +9,7 @@ class SyncAndTriageAccountJobTest < ActiveJob::TestCase
     def fetch_history(**); raise Net::OpenTimeout, "execution expired"; end
     def current_history_id; "1"; end
     def apply_labels(*); []; end
+    def list_labels; []; end
     def reset!; end
   end
 
@@ -18,6 +19,7 @@ class SyncAndTriageAccountJobTest < ActiveJob::TestCase
     def fetch_history(**); raise Signet::AuthorizationError, "invalid_grant: Token has been expired or revoked."; end
     def current_history_id; "1"; end
     def apply_labels(*); []; end
+    def list_labels; []; end
     def reset!; end
   end
 
