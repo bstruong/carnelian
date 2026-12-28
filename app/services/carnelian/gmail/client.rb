@@ -101,6 +101,25 @@ module Carnelian
         true
       end
 
+      # Modify by immutable Gmail label ids. Returns confirmed labelIds from the API.
+      def apply_label_ids(remote_id:, add_ids: [], remove_ids: [])
+        add_ids = Array(add_ids).map(&:to_s).uniq
+        remove_ids = Array(remove_ids).map(&:to_s).uniq
+        forbidden = remove_ids & FORBIDDEN_REMOVE_LABELS
+        raise ArgumentError, "Carnelian must not remove Gmail system labels: #{forbidden.join(', ')}" if forbidden.any?
+
+        names = list_labels.to_h { |row| [ row[:gmail_label_id], row[:name] ] }
+        protected = remove_ids.select { |id| Carnelian::GmailLabels.protected_name?(names[id]) }
+        raise ArgumentError, "Carnelian must not remove protected labels: #{protected.join(', ')}" if protected.any?
+
+        add_ids.select! { |id| names.key?(id) }
+        remove_ids.select! { |id| names.key?(id) }
+        return [] if add_ids.empty? && remove_ids.empty?
+
+        req = Google::Apis::GmailV1::ModifyMessageRequest.new(add_label_ids: add_ids, remove_label_ids: remove_ids)
+        Array(@service.modify_message("me", remote_id, req).label_ids)
+      end
+
       # Adds INBOX only via users.messages.batchModify. Never removes labels.
       def batch_add_inbox(remote_ids)
         batch_add_labels(remote_ids, add_labels: [ "INBOX" ])
