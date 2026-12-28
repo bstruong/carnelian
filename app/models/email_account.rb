@@ -10,6 +10,7 @@ class EmailAccount < ApplicationRecord
   has_many :sender_stats, dependent: :destroy
   has_many :analyze_chats, dependent: :destroy
   has_many :gmail_backfills, dependent: :destroy
+  has_many :gmail_labels, dependent: :destroy
 
   validates :name, presence: true
   validates :email, presence: true, uniqueness: true
