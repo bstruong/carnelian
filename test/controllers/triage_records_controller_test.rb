@@ -39,10 +39,10 @@ class TriageRecordsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "corrects record with new custom labels" do
-    post correct_triage_record_path(@record, labels: "Finance/Tax, Action/P2-Pending", feedback: "Tax filing")
+    post correct_triage_record_path(@record, labels: "Finance/Invoices, Action/P2-Pending", feedback: "Tax filing")
     assert_redirected_to root_path(account_id: @account.id)
     assert_equal TriageRecord::STATUS_USER_CORRECTED, @record.reload.status
-    assert_equal ["Finance/Tax", "Action/P2-Pending"], @record.applied_labels_data
+    assert_equal [ "Finance/Invoices", "Action/P2-Pending" ], @record.applied_labels_data
     assert_equal "Tax filing", @record.user_feedback
   end
 
