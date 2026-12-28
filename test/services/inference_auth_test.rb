@@ -38,7 +38,7 @@ class InferenceAuthTest < ActiveSupport::TestCase
     @server&.close
   end
 
-  test "sends configured bearer key with chat completions" do
+  def test_sends_configured_bearer_key_with_chat_completions
     ENV["CARNELIAN_INFERENCE_API_KEY"] = "primary-test-key"
     ENV["OPENAI_API_KEY"] = "fallback-test-key"
 
@@ -52,7 +52,7 @@ class InferenceAuthTest < ActiveSupport::TestCase
       @requests.map { |request| request[1] }
   end
 
-  test "omits authorization from chat completions without a key" do
+  def test_omits_authorization_from_chat_completions_without_a_key
     complete
     ENV["CARNELIAN_INFERENCE_API_KEY"] = ""
     ENV["OPENAI_API_KEY"] = " "
@@ -61,7 +61,7 @@ class InferenceAuthTest < ActiveSupport::TestCase
     assert_equal [["/v1/chat/completions", nil, false]] * 2, @requests
   end
 
-  test "sends bearer key when probing authenticated inference" do
+  def test_sends_bearer_key_when_probing_authenticated_inference
     start_server
     ENV["OPENAI_API_KEY"] = "fallback-test-key"
     assert Carnelian::Inference::Factory.live_reachable?
@@ -77,7 +77,7 @@ class InferenceAuthTest < ActiveSupport::TestCase
     assert_not Carnelian::Inference::Factory.live_reachable?
   end
 
-  test "probes inference without authorization when no key is set" do
+  def test_probes_inference_without_authorization_when_no_key_is_set
     start_server
     assert Carnelian::Inference::Factory.live_reachable?
     ENV["CARNELIAN_INFERENCE_API_KEY"] = ""
