@@ -134,6 +134,8 @@ module Carnelian
       return "suspect" if %w[security phishing_threat Security].include?(category) || labels.include?("Security")
       return "mute" if %w[promotion spam].include?(category)
       return "briefing" if %w[newsletter Digests].include?(category) || labels.include?("Digests")
+      return "focus" if category == "Interviews" || labels.include?("Interviews")
+      return "hold" if category == "Events" || labels.include?("Events")
       return "hold" if %w[receipt shipping application reference Applications].include?(category)
       return "hold" if urgency == "P4"
 

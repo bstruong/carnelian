@@ -406,6 +406,42 @@ class DeterministicRankerTest < ActiveSupport::TestCase
     assert_not_equal "shipping", decision.category
   end
 
+  test "interview scheduling and CoderPad file as Interviews" do
+    [
+      [ "r-interview", "Scheduler <interview@acme.example>", "Please confirm your interview time", "Please confirm Tuesday 2pm PT" ],
+      [ "r-coderpad", "CoderPad <no-reply@coderpad.io>", "Your take-home is ready", "Open the CoderPad session to begin." ]
+    ].each do |remote_id, sender, subject, body|
+      msg = EmailMessage.create!(email_account: @account, remote_id: remote_id, sender: sender, subject: subject, body_plain: body)
+      decision = Carnelian::DeterministicRanker.new(msg).rank
+      assert_equal "Interviews", decision.category, sender
+      assert_includes decision.suggested_labels, "Interviews", sender
+    end
+  end
+
+  test "Exponent mock-interview reminders are not Interviews" do
+    msg = EmailMessage.create!(
+      email_account: @account, remote_id: "r-exponent-mock",
+      sender: "Exponent <reminders@tryexponent.com>",
+      subject: "Mock interview reminder", body_plain: "Your practice interview starts in one hour."
+    )
+    decision = Carnelian::DeterministicRanker.new(msg).rank
+    assert_not_equal "Interviews", decision.category
+    refute_includes decision.suggested_labels, "Interviews"
+  end
+
+  test "Luma Meetup and Eventbrite mail files as Events" do
+    [
+      [ "r-luma", "Luma <hello@luma-mail.com>", "Reminder: community meetup tomorrow" ],
+      [ "r-meetup", "Meetup <noreply@meetup.com>", "Tomorrow: Ruby meetup" ],
+      [ "r-eventbrite", "Eventbrite <noreply@eventbrite.com>", "Your ticket for the community event" ]
+    ].each do |remote_id, sender, subject|
+      msg = EmailMessage.create!(email_account: @account, remote_id: remote_id, sender: sender, subject: subject)
+      decision = Carnelian::DeterministicRanker.new(msg).rank
+      assert_equal "Events", decision.category, sender
+      assert_includes decision.suggested_labels, "Events", sender
+    end
+  end
+
   test "Google account security alerts hold as security not Ops Focus" do
     msg = EmailMessage.create!(
       email_account: @account,
