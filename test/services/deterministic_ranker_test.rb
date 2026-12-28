@@ -77,10 +77,10 @@ class DeterministicRankerTest < ActiveSupport::TestCase
     )
 
     decision = Carnelian::DeterministicRanker.new(msg).rank
-    assert_equal "receipt", decision.category
+    assert_nil decision.category
     assert_equal "hold", decision.destination
     assert_not decision.action_required
-    assert_includes decision.suggested_labels, "Receipts"
+    assert_empty decision.suggested_labels
   end
 
   test "shipping exception stays in Focus while routine shipping is quiet" do
@@ -108,7 +108,7 @@ class DeterministicRankerTest < ActiveSupport::TestCase
     )
 
     decision = Carnelian::DeterministicRanker.new(msg).rank
-    assert_equal "promotion", decision.category
+    assert_nil decision.category
     assert_equal "mute", decision.destination
   end
 
@@ -140,10 +140,12 @@ class DeterministicRankerTest < ActiveSupport::TestCase
       body_plain: "Track your package with this tracking number: 1Z999."
     )
 
-    assert_equal "receipt", Carnelian::DeterministicRanker.new(ordered).rank.category
-    assert_equal "shipping", Carnelian::DeterministicRanker.new(delivered).rank.category
-    assert_equal "shipping", Carnelian::DeterministicRanker.new(shipped).rank.category
-    assert_equal "shipping", Carnelian::DeterministicRanker.new(tracking_number).rank.category
+    assert_nil Carnelian::DeterministicRanker.new(ordered).rank.category
+    assert_nil Carnelian::DeterministicRanker.new(delivered).rank.category
+    assert_nil Carnelian::DeterministicRanker.new(shipped).rank.category
+    assert_nil Carnelian::DeterministicRanker.new(tracking_number).rank.category
+    assert_equal "hold", Carnelian::DeterministicRanker.new(ordered).rank.destination
+    assert_equal "hold", Carnelian::DeterministicRanker.new(shipped).rank.destination
   end
 
   test "email tracking links alone are not shipping" do
@@ -289,7 +291,8 @@ class DeterministicRankerTest < ActiveSupport::TestCase
     )
     decision = Carnelian::DeterministicRanker.new(msg).rank
     assert_equal "focus", decision.destination
-    assert_includes decision.suggested_labels, "People"
+    assert_nil decision.category
+    assert_empty decision.suggested_labels
   end
 
   test "linkedin_dms_only focuses via-LinkedIn DMs and mutes other LinkedIn mail" do
@@ -321,7 +324,8 @@ class DeterministicRankerTest < ActiveSupport::TestCase
 
     dm_decision = Carnelian::DeterministicRanker.new(dm).rank
     assert_equal "focus", dm_decision.destination
-    assert_includes dm_decision.suggested_labels, "People"
+    assert_nil dm_decision.category
+    assert_empty dm_decision.suggested_labels
     assert dm_decision.action_required
 
     assert_equal "mute", Carnelian::DeterministicRanker.new(noise).rank.destination
@@ -364,10 +368,10 @@ class DeterministicRankerTest < ActiveSupport::TestCase
       remote_labels_data: [ "CATEGORY_PROMOTIONS" ]
     )
 
-    assert_equal "receipt", Carnelian::DeterministicRanker.new(order).rank.category
-    assert_equal "receipt", Carnelian::DeterministicRanker.new(refund).rank.category
+    assert_nil Carnelian::DeterministicRanker.new(order).rank.category
+    assert_nil Carnelian::DeterministicRanker.new(refund).rank.category
     deal_decision = Carnelian::DeterministicRanker.new(deal).rank
-    assert_equal "promotion", deal_decision.category
+    assert_nil deal_decision.category
     assert_equal "mute", deal_decision.destination
   end
   test "Indeed job alerts with receipt language stay Digests" do
@@ -448,7 +452,29 @@ class DeterministicRankerTest < ActiveSupport::TestCase
     [ pd, am ].each do |msg|
       decision = Carnelian::DeterministicRanker.new(msg).rank
       assert_equal "focus", decision.destination, msg.sender
-      assert_equal "ops", decision.category, msg.sender
+      assert_nil decision.category, msg.sender
+      assert_empty decision.suggested_labels, msg.sender
     end
+  end
+
+  test "sender training emits current categories or null" do
+    SenderRule.upsert_for!(@account, sender: "list@example.com", destination: "briefing")
+    briefing = EmailMessage.create!(
+      email_account: @account, remote_id: "r-rule-brief",
+      sender: "list@example.com", subject: "Weekly update"
+    )
+    SenderRule.upsert_for!(@account, sender: "vip@example.com", destination: "focus")
+    focus = EmailMessage.create!(
+      email_account: @account, remote_id: "r-rule-focus",
+      sender: "vip@example.com", subject: "Hello"
+    )
+
+    briefing_decision = Carnelian::DeterministicRanker.new(briefing).rank
+    assert_equal "Digests", briefing_decision.category
+    assert_includes briefing_decision.suggested_labels, "Digests"
+
+    focus_decision = Carnelian::DeterministicRanker.new(focus).rank
+    assert_nil focus_decision.category
+    assert_empty focus_decision.suggested_labels
   end
 end
