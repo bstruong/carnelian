@@ -46,6 +46,7 @@ class BatchSyncAndTriageJobTest < ActiveJob::TestCase
     end
     record = @account.triage_records.first
     record.update!(classification_version: "v2", category: "billing")
+    @account.category_label_mappings.find_by!(internal_category: "digests").update!(gmail_label_id: "Label_8")
 
     perform_enqueued_jobs only: SyncAndTriageAccountJob do
       BatchSyncAndTriageJob.perform_now(limit: 10)

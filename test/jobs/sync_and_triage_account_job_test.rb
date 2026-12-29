@@ -114,4 +114,43 @@ class SyncAndTriageAccountJobTest < ActiveJob::TestCase
       SyncAndTriageAccountJob.perform_now(@account.id, limit: 10)
     end
   end
+
+  test "sync before mappings does not retriage v9 records or drop applied labels" do
+    SyncAndTriageAccountJob.perform_now(@account.id, limit: 10)
+    record = seed_stale_applied_record!
+
+    SyncAndTriageAccountJob.perform_now(@account.id, limit: 10)
+
+    record.reload
+    assert_equal "v9", record.classification_version
+    assert_equal [ "Label_3" ], record.applied_labels_data
+  end
+
+  test "mapped account retriages stale records on the next sync" do
+    SyncAndTriageAccountJob.perform_now(@account.id, limit: 10)
+    record = seed_stale_applied_record!
+    @account.category_label_mappings.find_by!(internal_category: "applications").update!(gmail_label_id: "Label_3")
+
+    SyncAndTriageAccountJob.perform_now(@account.id, limit: 10)
+
+    assert_equal Carnelian::TriageService::CLASSIFICATION_VERSION, record.reload.classification_version
+  end
+
+  test "operator opt-in retriages stale records before mappings exist" do
+    SyncAndTriageAccountJob.perform_now(@account.id, limit: 10)
+    record = seed_stale_applied_record!
+    @account.update!(settings: @account.settings_data.merge("allow_unmapped_classification_retriage" => true).to_json)
+
+    SyncAndTriageAccountJob.perform_now(@account.id, limit: 10)
+
+    assert_equal Carnelian::TriageService::CLASSIFICATION_VERSION, record.reload.classification_version
+  end
+
+  private
+
+  def seed_stale_applied_record!
+    record = @account.triage_records.first
+    record.update!(classification_version: "v9", applied_labels_data: [ "Label_3" ])
+    record
+  end
 end

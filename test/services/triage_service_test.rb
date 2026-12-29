@@ -145,4 +145,16 @@ class TriageServiceTest < ActiveSupport::TestCase
     assert_equal first.id, second.id
     assert_equal 1, TriageRecord.where(email_message_id: msg.id).count
   end
+
+  test "direct triage leaves stale unmapped records unchanged" do
+    msg = @account.email_messages.find_by(remote_id: "msg-invoice-fin-003")
+    record = Carnelian::TriageService.new(msg).triage!
+    record.update!(classification_version: "v9", applied_labels_data: [ "Label_3" ])
+
+    returned = Carnelian::TriageService.new(msg.reload).triage!
+
+    assert_equal record.id, returned.id
+    assert_equal "v9", returned.classification_version
+    assert_equal [ "Label_3" ], returned.applied_labels_data
+  end
 end

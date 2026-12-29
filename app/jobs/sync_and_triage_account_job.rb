@@ -33,8 +33,7 @@ class SyncAndTriageAccountJob < ApplicationJob
     candidates = (messages + stale_messages).uniq
     triaged = 0
     candidates.each do |msg|
-      stale = msg.triage_record&.classification_version != Carnelian::TriageService::CLASSIFICATION_VERSION
-      next unless !msg.triaged? || stale
+      next unless Carnelian::TriageService.needs_triage?(msg)
 
       Carnelian::TriageService.new(msg).triage!
       triaged += 1

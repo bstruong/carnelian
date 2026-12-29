@@ -8,8 +8,22 @@ module Carnelian
     attr_reader :email_message, :account
 
     def self.stale_for(account)
+      return account.email_messages.none unless retriage_ready?(account)
+
       account.email_messages.joins(:triage_record)
         .where.not(triage_records: { classification_version: CLASSIFICATION_VERSION })
+    end
+
+    def self.retriage_ready?(account)
+      account.classification_retriage_ready?
+    end
+
+    def self.needs_triage?(email_message)
+      record = email_message.triage_record
+      return true if record.nil?
+      return false if record.classification_version == CLASSIFICATION_VERSION
+
+      retriage_ready?(email_message.email_account)
     end
 
     def initialize(email_message)
@@ -18,6 +32,11 @@ module Carnelian
     end
 
     def triage!(model: nil)
+      existing = email_message.triage_record
+      if existing && existing.classification_version != CLASSIFICATION_VERSION && !self.class.retriage_ready?(account)
+        return existing
+      end
+
       decision = Carnelian::DeterministicRanker.new(email_message).rank
       router = Carnelian::RoutingService.new(account)
       destination = router.normalize_destination(decision.destination)

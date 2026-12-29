@@ -162,9 +162,7 @@ module Carnelian
     def triage_saved!(messages)
       count = 0
       messages.each do |msg|
-        stale = msg.triage_record.nil? ||
-          msg.triage_record.classification_version != Carnelian::TriageService::CLASSIFICATION_VERSION
-        next unless stale
+        next unless Carnelian::TriageService.needs_triage?(msg)
 
         Carnelian::TriageService.new(msg).triage!
         count += 1
