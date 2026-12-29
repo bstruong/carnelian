@@ -31,6 +31,25 @@ class CommandCenterControllerTest < ActionDispatch::IntegrationTest
     assert_equal 0, @account.triage_records.processing_queue.count
   end
 
+  test "Personal Process lists current INBOX mail newest first" do
+    personal = EmailAccount.create!(name: "Personal", email: "personal-process@example.com")
+    create_personal_inbox(personal, "older-inbox", received_at: 2.days.ago, labels: [ "INBOX" ])
+    create_personal_inbox(personal, "newer-inbox", received_at: 1.hour.ago, labels: [ "INBOX", "UNREAD" ])
+    create_personal_inbox(personal, "archived-mail", received_at: 5.minutes.ago, labels: [ "UNREAD" ])
+
+    get processing_queue_path(account_id: personal.id)
+
+    assert_response :success
+    assert_select ".command-title", text: "Process"
+    assert_select ".process-card", count: 2
+    assert_select ".queue-progress strong", text: "2"
+    assert_select "h2 a", text: "newer-inbox"
+    assert_select "h2 a", text: "older-inbox"
+    assert_select "h2 a", text: "archived-mail", count: 0
+    subjects = css_select(".process-card h2 a").map { |node| node.text.strip }
+    assert_equal [ "newer-inbox", "older-inbox" ], subjects
+  end
+
   test "filters contain only their matching six-flat categories" do
     digest = create_record("digest-1", category: "Digests", destination: "briefing")
     create_record("security-1", category: "Security", destination: "suspect")
@@ -48,6 +67,27 @@ class CommandCenterControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def create_personal_inbox(account, subject, received_at:, labels:)
+    message = EmailMessage.create!(
+      email_account: account,
+      remote_id: subject,
+      sender: "sender@example.com",
+      subject: subject,
+      received_at: received_at,
+      remote_labels_data: labels
+    )
+    TriageRecord.create!(
+      email_account: account,
+      email_message: message,
+      category: nil,
+      destination: "hold",
+      urgency: "P4",
+      confidence: 0.8,
+      status: TriageRecord::STATUS_AUTO_LABELED,
+      queue_state: TriageRecord::QUEUE_DONE
+    )
+  end
 
   def create_record(subject, category:, destination:, status: TriageRecord::STATUS_AUTO_LABELED,
     queue_state: TriageRecord::QUEUE_DONE)

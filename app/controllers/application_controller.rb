@@ -16,7 +16,16 @@ class ApplicationController < ActionController::Base
 
   # { account_id => pending count } in a single grouped query (avoids N+1 in the sidebar).
   def nav_pending_counts
-    @nav_pending_counts ||= TriageRecord.processing_queue.unscope(:order).group(:email_account_id).count
+    @nav_pending_counts ||= begin
+      counts = TriageRecord.processing_queue.unscope(:order).group(:email_account_id).count
+      personal_ids = nav_accounts.select(&:personal_inbox?).map(&:id)
+      if personal_ids.any?
+        inbox = TriageRecord.gmail_inbox.unscope(:order).where(email_account_id: personal_ids)
+          .group(:email_account_id).count
+        personal_ids.each { |id| counts[id] = inbox.fetch(id, 0) }
+      end
+      counts
+    end
   end
 
   def nav_pending_total
