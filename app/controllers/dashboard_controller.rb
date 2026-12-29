@@ -8,12 +8,12 @@ class DashboardController < ApplicationController
 
     TriageRecord.snoozed_due.update_all(queue_state: TriageRecord::QUEUE_OPEN, snoozed_until: nil)
     @personal_inbox = @current_account&.personal_inbox?
-    work = @personal_inbox ? @scope.gmail_inbox : @scope.actionable
-    @actionable = work.includes(:email_message, :email_account).limit(12)
+    session = Carnelian::InboxSession.new(accounts: @accounts, current_account: @current_account)
+    @actionable = session.home_records
     @up_next = @scope.where(queue_state: TriageRecord::QUEUE_SNOOZED)
       .where(snoozed_until: Time.current..Time.current.end_of_day)
       .includes(:email_message, :email_account).order(:snoozed_until).limit(5)
-    @process_count = @personal_inbox ? @scope.gmail_inbox.unscope(:order).count : @scope.processing_queue.count
+    @process_count = session.process_count
     glance = @personal_inbox ? @scope.gmail_inbox : @scope
     if @personal_inbox
       @digests_count = glance.digests.count
