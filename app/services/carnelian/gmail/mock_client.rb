@@ -109,6 +109,17 @@ module Carnelian
         confirmed
       end
 
+      def archive_inbox!(remote_id:, reason: LabelWriteGuard::USER_ARCHIVE)
+        LabelWriteGuard.refuse_unless_user_archive!(reason, account: account, remote_id: remote_id)
+        LabelWriteGuard.log_call!(account: account, method_name: "users.messages.modify", remote_id: remote_id,
+                                  add_ids: [], remove_ids: [ "INBOX" ], reason: LabelWriteGuard::USER_ARCHIVE,
+                                  provenance: [ LabelWriteGuard::USER_ARCHIVE ])
+        @applied_labels_log << { remote_id: remote_id, add_labels: [], remove_labels: [ "INBOX" ], applied_at: Time.current }
+        msg = @messages.find { |m| m[:remote_id] == remote_id }
+        msg[:remote_labels] = Array(msg[:remote_labels]) - [ "INBOX" ] if msg
+        true
+      end
+
       def batch_add_inbox(remote_ids)
         Array(remote_ids).each { |remote_id| apply_label_ids(remote_id: remote_id, add_ids: [ "INBOX" ], remove_ids: []) }
         true
