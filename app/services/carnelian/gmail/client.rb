@@ -14,8 +14,9 @@ module Carnelian
       def initialize(account)
         @account = account
         @missing_labels = []
-        @service = Google::Apis::GmailV1::GmailService.new
-        @service.authorization = authorize_credentials!
+        inner = Google::Apis::GmailV1::GmailService.new
+        inner.authorization = authorize_credentials!
+        @service = LabelWriteGuard::Service.new(inner)
       end
 
       def fetch_messages(limit: 25, query: "newer_than:30d", page_token: nil)
@@ -146,15 +147,15 @@ module Carnelian
 
       # Deletes a user label by exact name. Allowlist enforced by callers.
       def delete_label_by_name!(name)
-        label_name = name.to_s
-        raise ArgumentError, "refusing blank label delete" if label_name.blank?
+        LabelWriteGuard.refuse!("users.labels.delete")
+      end
 
-        label_map = resolve_labels([ label_name ])
-        label_id = label_map[label_name]
-        raise ArgumentError, "Gmail label not found: #{label_name}" if label_id.blank?
+      def create_user_label(*)
+        LabelWriteGuard.refuse!("users.labels.create")
+      end
 
-        with_gmail_backoff { @service.delete_user_label("me", label_id) }
-        true
+      def update_user_label(*)
+        LabelWriteGuard.refuse!("users.labels.update")
       end
 
       def get_labels
