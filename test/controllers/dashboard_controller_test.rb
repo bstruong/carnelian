@@ -60,6 +60,36 @@ class DashboardControllerTest < ActionDispatch::IntegrationTest
     assert_select ".action-subject", text: "Dashboard Test", count: 0
   end
 
+  test "Personal Home lists current INBOX mail including uncategorized auto-labeled" do
+    personal = EmailAccount.create!(name: "Personal", email: "personal-home@example.com")
+    older = create_inbox_record(personal, "Older inbox", received_at: 2.days.ago, labels: [ "INBOX" ])
+    newer = create_inbox_record(personal, "Newer inbox", received_at: 1.hour.ago, labels: [ "INBOX", "UNREAD" ])
+    create_inbox_record(personal, "Archived mail", received_at: 10.minutes.ago, labels: [ "UNREAD" ])
+
+    get root_path(account_id: personal.id)
+    assert_response :success
+    assert_select ".command-title", text: "Current inbox"
+    assert_select ".action-subject", text: "Newer inbox"
+    assert_select ".action-subject", text: "Older inbox"
+    assert_select ".action-subject", text: "Archived mail", count: 0
+    assert_select ".action-subject", text: "Dashboard Test", count: 0
+    subjects = css_select(".action-subject").map { |node| node.text.strip }
+    assert_equal [ "Newer inbox", "Older inbox" ], subjects
+    assert_equal older.email_account_id, newer.email_account_id
+  end
+
+  test "Personal Home glance counts are not limited to today" do
+    personal = EmailAccount.create!(name: "Personal", email: "personal-glance@example.com")
+    record = create_inbox_record(personal, "Old digest", received_at: 3.days.ago, labels: [ "INBOX" ], category: "Digests")
+    record.update_columns(created_at: 3.days.ago)
+
+    get root_path(account_id: personal.id)
+    assert_response :success
+    assert_select ".glance-card.glance-attention .glance-value", text: "1"
+    digest_card = css_select(".glance-card").find { |node| node.text.include?("Digests") }
+    assert_equal "1", digest_card.at_css(".glance-value").text
+  end
+
   test "glance links Digests Applications Security Uncategorized" do
     get root_path(account_id: @account.id)
     assert_response :success
@@ -69,5 +99,29 @@ class DashboardControllerTest < ActionDispatch::IntegrationTest
     assert_select ".glance-label", text: "Uncategorized"
     assert_select ".glance-label", text: "Briefing", count: 0
     assert_select ".glance-label", text: "Shipping", count: 0
+  end
+
+  private
+
+  def create_inbox_record(account, subject, received_at:, labels:, category: nil)
+    message = EmailMessage.create!(
+      email_account: account,
+      remote_id: subject.parameterize,
+      sender: "sender@example.com",
+      subject: subject,
+      received_at: received_at,
+      remote_labels_data: labels
+    )
+    TriageRecord.create!(
+      email_account: account,
+      email_message: message,
+      category: category,
+      urgency: "P3",
+      confidence: 0.8,
+      action_required: false,
+      status: TriageRecord::STATUS_AUTO_LABELED,
+      destination: "hold",
+      queue_state: TriageRecord::QUEUE_DONE
+    )
   end
 end

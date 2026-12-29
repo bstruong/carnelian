@@ -5,7 +5,7 @@
 <header class="command-header dashboard-hero">
   <div class="hero-copy">
     <div class="hero-date"><%= icon(:sun, size: 14) %><%= Time.current.strftime("%A, %B %-d") %></div>
-    <h1 class="command-title">What needs your attention</h1>
+    <h1 class="command-title"><%= @personal_inbox ? "Current inbox" : "What needs your attention" %></h1>
     <p class="command-subtitle">
       <% if @current_account %>
         <strong><%= @current_account.name %></strong> · Last synced <%= short_time_ago(@current_account.last_synced_at) %>
@@ -54,8 +54,8 @@
   <div class="section-heading">
     <span class="section-heading-icon"><%= icon(:sparkles, size: 17) %></span>
     <div class="section-heading-copy">
-      <h2>Needs your attention</h2>
-      <p>Only mail with a clear action or meaningful interruption.</p>
+      <h2><%= @personal_inbox ? "Inbox" : "Needs your attention" %></h2>
+      <p><%= @personal_inbox ? "Every message currently in Gmail INBOX, newest first." : "Only mail with a clear action or meaningful interruption." %></p>
     </div>
     <% if @actionable.any? %><span class="section-count"><%= @actionable.size %></span><% end %>
   </div>
@@ -70,8 +70,8 @@
     <div class="calm-state">
       <span class="calm-icon"><%= icon(:circle_check, size: 24) %></span>
       <div>
-        <h2>You’re caught up</h2>
-        <p>Nothing important is asking for your attention right now.</p>
+        <h2><%= @personal_inbox ? "Inbox is empty" : "You’re caught up" %></h2>
+        <p><%= @personal_inbox ? "No messages are currently in Gmail INBOX." : "Nothing important is asking for your attention right now." %></p>
       </div>
     </div>
   <% end %>
