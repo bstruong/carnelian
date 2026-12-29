@@ -105,6 +105,28 @@ class TriageRecordTest < ActiveSupport::TestCase
     assert_includes @message.remote_labels_data, "UNREAD"
   end
 
+  test "Personal done archives INBOX and keeps UNREAD" do
+    personal = EmailAccount.create!(name: "Personal", email: "personal-done@example.com")
+    message = EmailMessage.create!(
+      email_account: personal, remote_id: "rem-personal-done", subject: "Archive me",
+      remote_labels_data: [ "INBOX", "UNREAD" ]
+    )
+    record = TriageRecord.create!(
+      email_account: personal, email_message: message, category: nil, urgency: "P3",
+      confidence: 0.8, status: TriageRecord::STATUS_AUTO_LABELED, queue_state: TriageRecord::QUEUE_DONE
+    )
+
+    record.done!
+
+    labels = message.reload.remote_labels_data
+    refute_includes labels, "INBOX"
+    assert_includes labels, "UNREAD"
+    assert record.reload.left_inbox
+    log = personal.client.applied_labels_log.last
+    assert_equal [ "INBOX" ], log[:remove_labels]
+    assert_empty log[:add_labels]
+  end
+
   test "gmail_inbox lists INBOX mail newest first regardless of category or queue state" do
     @message.update!(received_at: 3.days.ago, remote_labels_data: [ "INBOX", "UNREAD" ])
     @record.update!(

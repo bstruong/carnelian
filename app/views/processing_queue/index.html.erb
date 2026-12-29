@@ -32,6 +32,19 @@
             <% record.reasons_data.first(3).each do |reason| %><span><%= reason %></span><% end %>
           </div>
         </div>
+        <% if record.email_account.personal_inbox? %>
+          <div class="decision-grid" aria-label="Archive message">
+            <%= button_to done_triage_record_path(record), method: :post, class: "decision-btn decision-focus" do %>
+              <strong>Done</strong><span>Archive in Gmail</span>
+            <% end %>
+            <%= button_to done_triage_record_path(record), method: :post, class: "decision-btn" do %>
+              <strong>Archive</strong><span>Remove from INBOX</span>
+            <% end %>
+            <%= link_to email_message_path(message), class: "decision-btn" do %>
+              <strong>Open</strong><span>Read the message</span>
+            <% end %>
+          </div>
+        <% else %>
         <div class="decision-grid" aria-label="Classify message">
           <%= button_to route_triage_record_path(record), method: :post,
                 params: { destination: "focus", category: "important", action_required: true, train: true },
@@ -68,6 +81,7 @@
             <strong>Dismiss</strong><span>Skip without training</span>
           <% end %>
         </div>
+        <% end %>
       </article>
     <% end %>
   </div>

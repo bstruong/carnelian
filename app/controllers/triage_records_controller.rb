@@ -56,7 +56,8 @@ class TriageRecordsController < ApplicationController
 
   def done
     @record.done!
-    redirect_back fallback_location: root_path, notice: "Done. Removed from Focus."
+    notice = @record.email_account.personal_inbox? ? "Archived. Removed from Gmail INBOX." : "Done. Removed from Focus."
+    redirect_back fallback_location: root_path, notice: notice
   end
 
   def snooze

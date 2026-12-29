@@ -46,6 +46,14 @@ class TriageRecordsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Tax filing", @record.user_feedback
   end
 
+  test "Developer Done stays queue-only and keeps INBOX" do
+    @msg.update!(remote_labels_data: [ "INBOX", "UNREAD" ])
+    post done_triage_record_path(@record)
+    assert_includes @msg.reload.remote_labels_data, "INBOX"
+    assert_includes @msg.remote_labels_data, "UNREAD"
+    assert_equal TriageRecord::QUEUE_DONE, @record.reload.queue_state
+  end
+
   test "routes record to hold and trains sender" do
     @msg.update!(sender: "hold-me@example.com", remote_labels_data: ["INBOX", "UNREAD"])
 
