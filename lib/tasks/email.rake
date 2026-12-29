@@ -167,7 +167,7 @@ namespace :email do
     client.fetch_access_token!
 
     # Identify user email via Gmail API
-    service = Google::Apis::GmailV1::GmailService.new
+    service = Carnelian::Gmail::LabelWriteGuard::Service.new(Google::Apis::GmailV1::GmailService.new)
     service.authorization = client
     profile = service.get_user_profile("me")
     email = profile.email_address
@@ -596,6 +596,7 @@ namespace :email do
     )
     client.refresh!
     service.authorization = client
+    service = Carnelian::Gmail::LabelWriteGuard::Service.new(service, account)
 
     # Locate all SWE and Recruitment labels
     raw_labels = service.list_user_labels("me").labels || []
@@ -746,6 +747,7 @@ namespace :email do
     )
     client.refresh!
     service.authorization = client
+    service = Carnelian::Gmail::LabelWriteGuard::Service.new(service, account)
 
     raw_labels = service.list_user_labels("me").labels || []
     label_map = raw_labels.each_with_object({}) { |l, h| h[l.id] = l.name }

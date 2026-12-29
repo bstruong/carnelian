@@ -153,7 +153,7 @@ module Carnelian
       )
       client.refresh!
       service.authorization = client
-      service
+      Carnelian::Gmail::LabelWriteGuard::Service.new(service, account)
     end
 
     def analyze_taxonomy(items, all_labels)
