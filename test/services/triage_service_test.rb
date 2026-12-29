@@ -193,6 +193,38 @@ class TriageServiceTest < ActiveSupport::TestCase
     end
   end
 
+  test "greenhouse application keeps filter-applied Interviews label" do
+    map_interviews_and_applications!
+    msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "gh-interview-filter-1",
+      sender: "noreply@greenhouse.io",
+      subject: "Interview invitation: schedule your interview",
+      snippet: "Please confirm your interview slot",
+      body_plain: "Thanks for applying. Please schedule your interview.",
+      remote_labels_data: [ "INBOX", "UNREAD", "Label_4" ]
+    )
+    @account.client.add_fixture(
+      remote_id: msg.remote_id,
+      thread_id: "thread-gh-1",
+      sender: msg.sender,
+      subject: msg.subject,
+      snippet: msg.snippet,
+      body_plain: msg.body_plain,
+      received_at: Time.current,
+      raw_headers: {},
+      remote_labels: [ "INBOX", "UNREAD", "Label_4" ]
+    )
+
+    record = Carnelian::TriageService.new(msg).triage!
+
+    assert_equal "Applications", record.category
+    assert_includes record.applied_labels_data, "Label_3"
+    assert_includes msg.reload.remote_labels_data, "Label_4"
+    log = @account.client.applied_labels_log.last
+    assert_empty Array(log && log[:remove_labels])
+  end
+
   test "retriage enqueues enrichment when record lacks enrichment summary" do
     with_enrichment_enqueue do
       map_digests!
@@ -210,6 +242,11 @@ class TriageServiceTest < ActiveSupport::TestCase
 
   def map_digests!
     @account.category_label_mappings.find_by!(internal_category: "digests").update!(gmail_label_id: "Label_8")
+  end
+
+  def map_interviews_and_applications!
+    @account.category_label_mappings.find_by!(internal_category: "interviews").update!(gmail_label_id: "Label_4")
+    @account.category_label_mappings.find_by!(internal_category: "applications").update!(gmail_label_id: "Label_3")
   end
 
   def with_enrichment_enqueue
