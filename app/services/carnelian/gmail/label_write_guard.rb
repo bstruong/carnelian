@@ -16,35 +16,55 @@ module Carnelian
         SYSTEM_LABEL_IDS.include?(token) || token.start_with?("CATEGORY_")
       end
 
-      def refuse_unknown!(ids, account: nil)
+      def refuse_unknown!(ids, account: nil, remote_id: nil, add_ids: nil, remove_ids: nil, provenance: nil)
         return if ids.empty?
 
-        reason = "Carnelian refuses unknown Gmail label ids: #{ids.join(', ')}"
-        Rails.logger.error({ event: "gmail_label_modify_blocked", account_id: account&.id, reason: reason }.to_json)
-        raise ArgumentError, reason
+        refuse_modify!(account: account, method_name: "users.messages.modify", remote_id: remote_id,
+                       add_ids: add_ids, remove_ids: remove_ids, provenance: provenance,
+                       reason: "Carnelian refuses unknown Gmail label ids: #{ids.join(', ')}")
       end
 
       def refuse!(method_name, account: nil)
-        account_id = account.respond_to?(:id) ? account.id : nil
-        Rails.logger.error({ event: "gmail_label_write_blocked", method: method_name.to_s, account_id: account_id }.to_json)
-        Carnelian::Notifications::NtfyService.notify_gmail_label_blocked!(account_id: account_id, method_name: method_name)
-        raise ArgumentError, "#{ERROR} (#{method_name})"
+        refuse_modify!(account: account, method_name: method_name, reason: "#{ERROR} (#{method_name})")
       end
 
-      def log_call!(account:, method_name:, remote_id: nil, add_ids: nil, remove_ids: nil, provenance: nil)
-        Rails.logger.info({
+      def refuse_modify!(account:, method_name:, reason:, remote_id: nil, add_ids: nil, remove_ids: nil, provenance: nil)
+        log_call!(account: account, method_name: method_name, remote_id: remote_id, add_ids: add_ids,
+                  remove_ids: remove_ids, reason: reason, provenance: provenance, level: :error)
+        Carnelian::Notifications::NtfyService.notify_gmail_label_blocked!(account_id: account&.id, method_name: method_name)
+        raise ArgumentError, reason
+      end
+
+      def log_call!(account:, method_name:, remote_id: nil, add_ids: nil, remove_ids: nil, reason: nil, provenance: nil, level: :info)
+        Rails.logger.public_send(level, {
           event: "gmail_api", method: method_name.to_s, account_id: account&.id, remote_id: remote_id,
-          add_label_ids: add_ids, remove_label_ids: remove_ids, provenance: provenance
-        }.compact.to_json)
+          add_label_ids: add_ids, remove_label_ids: remove_ids, reason: reason, provenance: provenance
+        }.to_json)
       end
 
       class Service < SimpleDelegator
-        def initialize(inner, _account = nil)
+        attr_accessor :call_reason, :call_provenance
+
+        def initialize(inner, account = nil)
           super(inner)
+          @account = account
+        end
+
+        def with_call_context(reason:, provenance: nil)
+          self.call_reason, self.call_provenance = reason, provenance
+          yield
+        ensure
+          self.call_reason = self.call_provenance = nil
         end
 
         def method_missing(name, *args, **kwargs, &block)
-          LabelWriteGuard.refuse!(name) if LabelWriteGuard::LABEL_CRUD.include?(name.to_sym)
+          LabelWriteGuard.refuse!(name, account: @account) if LabelWriteGuard::LABEL_CRUD.include?(name.to_sym)
+          req = args.find { |arg| arg.respond_to?(:add_label_ids) }
+          remote_id = (args[1] if args[0].to_s == "me" && args[1].is_a?(String))
+          remote_id ||= Array(req.ids).join(",") if req.respond_to?(:ids)
+          LabelWriteGuard.log_call!(account: @account, method_name: name, remote_id: remote_id,
+                                    add_ids: req&.add_label_ids, remove_ids: req&.remove_label_ids,
+                                    reason: call_reason || name.to_s, provenance: call_provenance)
           super
         end
 

@@ -54,4 +54,37 @@ class GmailApplyLabelIdsTest < ActiveSupport::TestCase
     assert_equal 3, Carnelian::Notifications::NtfyService.sent_notifications.size
     assert_equal "Carnelian blocked a Gmail label write", Carnelian::Notifications::NtfyService.sent_notifications.first[:title]
   end
+
+  test "blocked modify alerts ntfy" do
+    Carnelian::Notifications::NtfyService.sent_notifications = []
+    assert_raises(ArgumentError) { @client.apply_label_ids(remote_id: "msg-p1-homelab-001", add_ids: [ "Label_missing" ], remove_ids: []) }
+    assert_raises(ArgumentError) { @client.apply_labels(remote_id: "msg-p1-homelab-001", add_labels: [ "Digests" ]) }
+    assert_raises(ArgumentError) { @client.apply_label_ids(remote_id: "msg-p1-homelab-001", add_ids: [], remove_ids: [ "Label_8" ]) }
+    assert_equal 3, Carnelian::Notifications::NtfyService.sent_notifications.size
+  end
+
+  test "gmail service wrapper logs every api call" do
+    io = StringIO.new
+    previous = Rails.logger
+    Rails.logger = ActiveSupport::Logger.new(io)
+    inner = Object.new
+    inner.define_singleton_method(:list_user_labels) { |*| [] }
+    inner.define_singleton_method(:modify_message) { |*| true }
+    service = Carnelian::Gmail::LabelWriteGuard::Service.new(inner, @account)
+    service.list_user_labels("me")
+    req = Struct.new(:add_label_ids, :remove_label_ids).new([ "Label_8" ], [])
+    service.with_call_context(reason: "routing", provenance: [ "Label_3" ]) { service.modify_message("me", "msg-1", req) }
+    logged = io.string.scan(/\{.*\}/).map { |line| JSON.parse(line) }
+    assert_equal 2, logged.size
+    assert_equal %w[event method account_id remote_id add_label_ids remove_label_ids reason provenance], logged.first.keys
+    payload = logged.last
+    assert_equal "gmail_api", payload["event"]
+    assert_equal @account.id, payload["account_id"]
+    assert_equal "msg-1", payload["remote_id"]
+    assert_equal [ "Label_8" ], payload["add_label_ids"]
+    assert_equal "routing", payload["reason"]
+    assert_equal [ "Label_3" ], payload["provenance"]
+  ensure
+    Rails.logger = previous
+  end
 end

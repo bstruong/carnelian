@@ -42,7 +42,7 @@ module Carnelian
       end
 
       def apply_labels(remote_id:, add_labels: [], remove_labels: [])
-        raise ArgumentError, "Carnelian refuses name-based Gmail label writes"
+        LabelWriteGuard.refuse_modify!(account: account, method_name: "users.messages.modify", remote_id: remote_id, reason: "Carnelian refuses name-based Gmail label writes")
 
         forbidden = Array(remove_labels).map(&:to_s) & Client::FORBIDDEN_REMOVE_LABELS
         if forbidden.any?
@@ -84,20 +84,21 @@ module Carnelian
         provenance_ids = Array(provenance_ids).map(&:to_s).uniq
         @last_newly_applied_ids = []
         unowned = remove_ids - provenance_ids
-        raise ArgumentError, "Carnelian refuses label removal without apply-time provenance: #{unowned.join(', ')}" if unowned.any?
+        LabelWriteGuard.refuse_modify!(account: account, method_name: "users.messages.modify", remote_id: remote_id, add_ids: add_ids, remove_ids: remove_ids, provenance: provenance_ids, reason: "Carnelian refuses label removal without apply-time provenance: #{unowned.join(', ')}") if unowned.any?
 
         forbidden = remove_ids & Client::FORBIDDEN_REMOVE_LABELS
-        raise ArgumentError, "Carnelian must not remove Gmail system labels: #{forbidden.join(', ')}" if forbidden.any?
+        LabelWriteGuard.refuse_modify!(account: account, method_name: "users.messages.modify", remote_id: remote_id, add_ids: add_ids, remove_ids: remove_ids, provenance: provenance_ids, reason: "Carnelian must not remove Gmail system labels: #{forbidden.join(', ')}") if forbidden.any?
 
         names = list_labels.to_h { |row| [ row[:gmail_label_id], row[:name] ] }
         protected_name = account ? account.method(:protected_label_name?) : Carnelian::GmailLabels.method(:protected_name?)
         protected = remove_ids.select { |id| protected_name.call(names[id]) }
-        raise ArgumentError, "Carnelian must not remove protected labels: #{protected.join(', ')}" if protected.any?
+        LabelWriteGuard.refuse_modify!(account: account, method_name: "users.messages.modify", remote_id: remote_id, add_ids: add_ids, remove_ids: remove_ids, provenance: provenance_ids, reason: "Carnelian must not remove protected labels: #{protected.join(', ')}") if protected.any?
 
         live = live_label_catalog
-        LabelWriteGuard.refuse_unknown!((add_ids + remove_ids).reject { |id| live.key?(id) }, account: account)
+        LabelWriteGuard.refuse_unknown!((add_ids + remove_ids).reject { |id| live.key?(id) }, account: account, remote_id: remote_id, add_ids: add_ids, remove_ids: remove_ids, provenance: provenance_ids)
         forbidden_system = remove_ids.select { |id| LabelWriteGuard.system_label_id?(id) }
-        raise ArgumentError, "Carnelian must not remove Gmail system labels: #{forbidden_system.join(', ')}" if forbidden_system.any?
+        LabelWriteGuard.refuse_modify!(account: account, method_name: "users.messages.modify", remote_id: remote_id, add_ids: add_ids, remove_ids: remove_ids, provenance: provenance_ids, reason: "Carnelian must not remove Gmail system labels: #{forbidden_system.join(', ')}") if forbidden_system.any?
+        LabelWriteGuard.log_call!(account: account, method_name: "users.messages.modify", remote_id: remote_id, add_ids: add_ids, remove_ids: remove_ids, reason: "routing", provenance: provenance_ids)
         @applied_labels_log << { remote_id: remote_id, add_labels: add_ids, remove_labels: remove_ids, applied_at: Time.current }
 
         msg = @messages.find { |m| m[:remote_id] == remote_id }
@@ -114,7 +115,7 @@ module Carnelian
       end
 
       def batch_add_labels(remote_ids, add_labels:)
-        raise ArgumentError, "Carnelian refuses name-based Gmail label writes"
+        LabelWriteGuard.refuse_modify!(account: account, method_name: "users.messages.batchModify", reason: "Carnelian refuses name-based Gmail label writes")
       end
 
       def live_label_catalog
