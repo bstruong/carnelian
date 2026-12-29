@@ -104,6 +104,20 @@ class DashboardControllerTest < ActionDispatch::IntegrationTest
     assert_equal "1", digest_card.at_css(".glance-value").text
   end
 
+  test "Home rows show account badge snippet labels and the same Done action" do
+    @msg.update!(snippet: "SYNTHETIC statement is ready.", sender: "Northwind Billing <billing@example.com>")
+    @record.update!(applied_labels_data: [ "Security" ], summary: nil)
+
+    get root_path(account_id: @account.id)
+    assert_response :success
+    assert_select ".account-chip", text: "Dash Test"
+    assert_select ".action-summary", text: "SYNTHETIC statement is ready."
+    assert_select ".label-pill", text: /Security/
+    assert_select ".action-card-actions .btn", text: /Done/
+    assert_select ".action-card-actions .btn", text: /Snooze/
+    assert_select ".action-card-actions a", text: "Open"
+  end
+
   test "Home account filter chips keep the same layout and switch accounts" do
     personal = EmailAccount.create!(name: "Personal", email: "personal-filter@example.com")
     create_inbox_record(personal, "Personal only", received_at: 1.hour.ago, labels: [ "INBOX" ])

@@ -1,18 +1,29 @@
 <% message = record.email_message %>
+<% labels = record.applied_labels_data.presence || record.suggested_labels_data %>
 <article class="action-card" id="<%= dom_id(record) %>">
   <div class="action-card-main">
     <div class="action-card-header">
       <%= sender_avatar(message.sender) %>
       <div class="action-identity">
         <strong><%= sender_name(message.sender) %></strong>
-        <span><%= record.email_account.name %> · <%= short_time_ago(message.received_at) %></span>
+        <span>
+          <span class="account-chip"><%= record.email_account.name %></span>
+          · <%= short_time_ago(message.received_at) %>
+        </span>
       </div>
       <%= urgency_badge(record.urgency) %>
     </div>
     <%= link_to email_message_path(message), class: "action-subject" do %>
       <%= message.subject.presence || "(no subject)" %>
     <% end %>
-    <p class="action-summary"><%= record.summary.presence || record.reasons_data.first %></p>
+    <p class="action-summary"><%= plain_preview(record.summary.presence || message.snippet.presence || record.reasons_data.first) %></p>
+    <% if labels.any? %>
+      <div class="record-labels">
+        <% labels.each do |lbl| %>
+          <span class="label-pill label-pill-sm"><%= icon(:tag, size: 11) %><%= lbl %></span>
+        <% end %>
+      </div>
+    <% end %>
     <% if record.action_items_data.any? %>
       <div class="action-callout">
         <%= icon(:list_checks, size: 16) %>
