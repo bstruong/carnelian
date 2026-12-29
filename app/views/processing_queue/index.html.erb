@@ -13,6 +13,8 @@
   </div>
 </header>
 
+<%= render "layouts/account_filter", page: :process %>
+
 <% if @records.any? %>
   <div class="process-stack">
     <% @records.each do |record| %>

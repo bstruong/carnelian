@@ -22,6 +22,8 @@
   </div>
 </header>
 
+<%= render "layouts/account_filter", page: :home %>
+
 <section class="glance-grid" aria-label="Today at a glance">
   <%= link_to processing_queue_path(account_params), class: "glance-card glance-attention" do %>
     <span class="glance-icon"><%= icon(:tray, size: 18) %></span>
