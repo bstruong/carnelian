@@ -1896,6 +1896,18 @@ form.button_to, .sync-form, .action-form { display: inline-flex; margin: 0; }
 
 @keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 
+/* Phone inbox: wireframe mobile layout, 720px and below */
+@media (max-width: 720px) {
+  .main, .main-dashboard { padding: 12px 12px 64px; }
+  .dashboard-hero { min-height: 0; padding: 16px; }
+  .dashboard-hero .command-title { font-size: 22px; }
+  .account-filter-chip,
+  .action-card-actions .btn,
+  .decision-btn { min-height: 36px; }
+  .action-card, .process-card { padding: 12px 14px; }
+  .action-card-actions { width: 100%; }
+}
+
 /* ---------- Job opportunities ---------- */
 .main-opportunities {
   max-width: none;

@@ -104,6 +104,14 @@ class DashboardControllerTest < ActionDispatch::IntegrationTest
     assert_equal "1", digest_card.at_css(".glance-value").text
   end
 
+  test "Home keeps account filter and row actions for the phone layout" do
+    get root_path
+    assert_response :success
+    assert_select "meta[name=viewport]"
+    assert_select ".account-filter .account-filter-chip", minimum: 2
+    assert_select ".action-card .action-card-actions"
+  end
+
   test "Home rows show account badge snippet labels and the same Done action" do
     @msg.update!(snippet: "SYNTHETIC statement is ready.", sender: "Northwind Billing <billing@example.com>")
     @record.update!(applied_labels_data: [ "Security" ], summary: nil)
