@@ -104,6 +104,25 @@ class DashboardControllerTest < ActionDispatch::IntegrationTest
     assert_equal "1", digest_card.at_css(".glance-value").text
   end
 
+  test "Home account filter chips keep the same layout and switch accounts" do
+    personal = EmailAccount.create!(name: "Personal", email: "personal-filter@example.com")
+    create_inbox_record(personal, "Personal only", received_at: 1.hour.ago, labels: [ "INBOX" ])
+
+    get root_path
+    assert_response :success
+    assert_select ".account-filter a.account-filter-chip.on", text: "All"
+    assert_select ".account-filter a[href=?]", root_path(account_id: personal.id), text: "Personal"
+    assert_select ".action-subject", text: "Personal only"
+    assert_select ".action-subject", text: "Dashboard Test"
+
+    get root_path(account_id: personal.id)
+    assert_response :success
+    assert_select ".account-filter a.account-filter-chip.on", text: "Personal"
+    assert_select ".action-subject", text: "Personal only"
+    assert_select ".action-subject", text: "Dashboard Test", count: 0
+    assert_select ".glance-grid"
+  end
+
   test "glance links Digests Applications Security Uncategorized" do
     get root_path(account_id: @account.id)
     assert_response :success

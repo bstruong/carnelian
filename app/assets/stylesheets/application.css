@@ -746,6 +746,28 @@ form.button_to, .sync-form, .action-form { display: inline-flex; margin: 0; }
 .urgency-p3 { color: var(--info); background: color-mix(in srgb, var(--info) 13%, transparent); }
 .urgency-p4 { color: var(--text-2); background: var(--surface-2); }
 
+.account-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 16px;
+}
+.account-filter-chip {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 12px;
+  color: var(--text-2);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.account-filter-chip.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
 .account-chip {
   display: inline-flex;
   align-items: center;

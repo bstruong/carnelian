@@ -84,6 +84,27 @@ class CommandCenterControllerTest < ActionDispatch::IntegrationTest
     assert_select "h2 a", text: "archive-me", count: 0
   end
 
+  test "Process account filter chips switch the list without changing the page" do
+    personal = EmailAccount.create!(name: "Personal", email: "personal-process-filter@example.com")
+    create_personal_inbox(personal, "personal-filter-inbox", received_at: 1.hour.ago, labels: [ "INBOX" ])
+    create_record("developer-filter-queue", category: "reference", destination: "hold",
+      status: TriageRecord::STATUS_PENDING_APPROVAL, queue_state: TriageRecord::QUEUE_OPEN)
+
+    get processing_queue_path
+    assert_response :success
+    assert_select ".command-title", text: "Process"
+    assert_select ".account-filter a.account-filter-chip.on", text: "All"
+    assert_select "h2 a", text: "personal-filter-inbox"
+    assert_select "h2 a", text: "developer-filter-queue"
+
+    get processing_queue_path(account_id: personal.id)
+    assert_response :success
+    assert_select ".command-title", text: "Process"
+    assert_select ".account-filter a.account-filter-chip.on", text: "Personal"
+    assert_select "h2 a", text: "personal-filter-inbox"
+    assert_select "h2 a", text: "developer-filter-queue", count: 0
+  end
+
   test "filters contain only their matching six-flat categories" do
     digest = create_record("digest-1", category: "Digests", destination: "briefing")
     create_record("security-1", category: "Security", destination: "suspect")
