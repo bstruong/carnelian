@@ -62,6 +62,29 @@ class RoutingServiceTest < ActiveSupport::TestCase
     assert_includes @account.client.missing_labels, "DoesNotExistFlat"
   end
 
+  test "first apply does not remove user-added managed labels" do
+    map_interviews_and_applications!
+    @message.update!(remote_labels_data: [ "INBOX", "UNREAD", "Label_4" ])
+
+    result = @router.apply!(@message, labels: [ "Applications" ])
+
+    assert_equal [ "Label_3" ], result[:add_labels]
+    assert_empty result[:remove_labels]
+    assert_includes @message.reload.remote_labels_data, "Label_4"
+  end
+
+  test "re-apply removes only previously applied Carnelian labels" do
+    map_interviews_and_applications!
+    @account.category_label_mappings.find_by!(internal_category: "digests").update!(gmail_label_id: "Label_8")
+    @message.update!(remote_labels_data: [ "INBOX", "Label_3", "Label_4" ])
+
+    result = @router.apply!(@message, labels: [ "Digests" ], previously_applied: [ "Label_3" ])
+
+    assert_equal [ "Label_8" ], result[:add_labels]
+    assert_equal [ "Label_3" ], result[:remove_labels]
+    assert_includes @message.reload.remote_labels_data, "Label_4"
+  end
+
   test "apply removes only previously applied managed labels" do
     map_digests!
     @account.category_label_mappings.find_by!(internal_category: "security").update!(gmail_label_id: "Label_31")
@@ -121,5 +144,10 @@ class RoutingServiceTest < ActiveSupport::TestCase
 
   def map_digests!
     @account.category_label_mappings.find_by!(internal_category: "digests").update!(gmail_label_id: "Label_8")
+  end
+
+  def map_interviews_and_applications!
+    @account.category_label_mappings.find_by!(internal_category: "interviews").update!(gmail_label_id: "Label_4")
+    @account.category_label_mappings.find_by!(internal_category: "applications").update!(gmail_label_id: "Label_3")
   end
 end

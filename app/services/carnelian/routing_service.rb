@@ -63,7 +63,8 @@ module Carnelian
       add_ids = mapped_label_ids(labels)
       managed_ids = mapped_label_ids(Carnelian::InternalCategories::ALL)
       prior_ids = resolve_applied_ids(previously_applied)
-      removable = previously_applied.nil? ? managed_ids : (prior_ids & managed_ids)
+      # Only strip labels Carnelian previously applied and confirmed.
+      removable = prior_ids & managed_ids
       remove_ids = (removable - add_ids).reject { |id| protected_label_id?(id) }
       add_ids = add_ids.reject { |id| protected_label_id?(id) }
 
