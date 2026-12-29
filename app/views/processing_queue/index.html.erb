@@ -3,9 +3,9 @@
 
 <header class="command-header">
   <div>
-    <p class="eyebrow">Inbox zero</p>
+    <p class="eyebrow"><%= @personal_inbox ? "Gmail INBOX" : "Inbox zero" %></p>
     <h1 class="command-title">Process</h1>
-    <p class="command-subtitle">Make one decision, teach Carnelian, move on.</p>
+    <p class="command-subtitle"><%= @personal_inbox ? "Current inbox mail, newest first." : "Make one decision, teach Carnelian, move on." %></p>
   </div>
   <div class="queue-progress">
     <strong><%= @remaining_count %></strong>
@@ -74,6 +74,9 @@
 <% else %>
   <div class="calm-state calm-state-large">
     <span class="calm-icon"><%= icon(:circle_check, size: 28) %></span>
-    <div><h2>Inbox zero</h2><p>You’ve processed every uncertain message.</p></div>
+    <div>
+      <h2><%= @personal_inbox ? "Inbox is empty" : "Inbox zero" %></h2>
+      <p><%= @personal_inbox ? "No messages are currently in Gmail INBOX." : "You’ve processed every uncertain message." %></p>
+    </div>
   </div>
 <% end %>
