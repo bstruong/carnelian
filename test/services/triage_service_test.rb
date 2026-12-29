@@ -3,6 +3,8 @@
 require "test_helper"
 
 class TriageServiceTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   setup do
     Carnelian::Gmail::Factory.reset_mock!
     Carnelian::Inference::Factory.reset_mock!
@@ -156,5 +158,65 @@ class TriageServiceTest < ActiveSupport::TestCase
     assert_equal record.id, returned.id
     assert_equal "v9", returned.classification_version
     assert_equal [ "Label_3" ], returned.applied_labels_data
+  end
+
+  test "retriage keeps existing enrichment summary risk and action items" do
+    map_digests!
+    msg = @account.email_messages.find_by(remote_id: "msg-invoice-fin-003")
+    record = Carnelian::TriageService.new(msg).triage!
+    record.update!(
+      classification_version: "v9",
+      summary: "LLM summary stays",
+      risk_indicators_data: [ "budget risk" ],
+      action_items_data: [ { "task" => "Reply" } ],
+      enrichment_model_id: "gemma4-4b"
+    )
+
+    again = Carnelian::TriageService.new(msg.reload).triage!
+
+    assert_equal "LLM summary stays", again.summary
+    assert_equal [ "budget risk" ], again.risk_indicators_data
+    assert_equal [ { "task" => "Reply" } ], again.action_items_data
+    assert_equal "gemma4-4b", again.enrichment_model_id
+  end
+
+  test "retriage skips enrichment enqueue when enrichment summary already exists" do
+    with_enrichment_enqueue do
+      map_digests!
+      msg = @account.email_messages.find_by(remote_id: "msg-invoice-fin-003")
+      record = Carnelian::TriageService.new(msg).triage!
+      record.update!(classification_version: "v9", enrichment_model_id: "gemma4-4b", summary: "Kept")
+
+      assert_no_enqueued_jobs only: EnrichTriageJob do
+        Carnelian::TriageService.new(msg.reload).triage!
+      end
+    end
+  end
+
+  test "retriage enqueues enrichment when record lacks enrichment summary" do
+    with_enrichment_enqueue do
+      map_digests!
+      msg = @account.email_messages.find_by(remote_id: "msg-invoice-fin-003")
+      record = Carnelian::TriageService.new(msg).triage!
+      record.update!(classification_version: "v9", enrichment_model_id: nil)
+
+      assert_enqueued_with(job: EnrichTriageJob, args: [ record.id ]) do
+        Carnelian::TriageService.new(msg.reload).triage!
+      end
+    end
+  end
+
+  private
+
+  def map_digests!
+    @account.category_label_mappings.find_by!(internal_category: "digests").update!(gmail_label_id: "Label_8")
+  end
+
+  def with_enrichment_enqueue
+    previous = ENV["CARNELIAN_OFFLINE_MODE"]
+    ENV.delete("CARNELIAN_OFFLINE_MODE")
+    yield
+  ensure
+    ENV["CARNELIAN_OFFLINE_MODE"] = previous
   end
 end

@@ -61,50 +61,13 @@ module Carnelian
         applied_labels = route_result[:add_labels]
       end
 
-      record.assign_attributes(
-        category: decision.category,
-        urgency: decision.urgency,
-        confidence: decision.confidence,
-        action_required: decision.action_required,
-        summary: decision.reasons.first.to_s,
-        suggested_labels_data: decision.suggested_labels,
-        applied_labels_data: applied_labels,
-        risk_indicators_data: destination == "suspect" ? decision.reasons : [],
-        action_items_data: [],
-        status: status,
-        destination: destination,
-        left_inbox: left_inbox,
-        rank_score: decision.score,
-        reasons_data: decision.reasons,
-        model_id: "deterministic",
-        queue_state: queue_state_for(decision, needs_approval),
-        resolved_at: passive_result?(decision, needs_approval) ? Time.current : nil,
-        classification_version: CLASSIFICATION_VERSION
-      )
+      attrs = triage_attributes(record, decision, destination, status, applied_labels, left_inbox, needs_approval)
+      record.assign_attributes(attrs)
       begin
         record.save!
       rescue ActiveRecord::RecordNotUnique
         record = email_message.reload.triage_record
-        record.assign_attributes(
-          category: decision.category,
-          urgency: decision.urgency,
-          confidence: decision.confidence,
-          action_required: decision.action_required,
-          summary: decision.reasons.first.to_s,
-          suggested_labels_data: decision.suggested_labels,
-          applied_labels_data: applied_labels,
-          risk_indicators_data: destination == "suspect" ? decision.reasons : [],
-          action_items_data: [],
-          status: status,
-          destination: destination,
-          left_inbox: left_inbox,
-          rank_score: decision.score,
-          reasons_data: decision.reasons,
-          model_id: "deterministic",
-          queue_state: queue_state_for(decision, needs_approval),
-          resolved_at: passive_result?(decision, needs_approval) ? Time.current : nil,
-          classification_version: CLASSIFICATION_VERSION
-        )
+        record.assign_attributes(triage_attributes(record, decision, destination, status, applied_labels, left_inbox, needs_approval))
         record.save!
       end
 
@@ -130,7 +93,39 @@ module Carnelian
       decision.reasons.any? { |reason| reason.to_s.match?(/receipt|shipping|purchase|payment/i) }
     end
 
+    def triage_attributes(record, decision, destination, status, applied_labels, left_inbox, needs_approval)
+      attrs = {
+        category: decision.category,
+        urgency: decision.urgency,
+        confidence: decision.confidence,
+        action_required: decision.action_required,
+        suggested_labels_data: decision.suggested_labels,
+        applied_labels_data: applied_labels,
+        status: status,
+        destination: destination,
+        left_inbox: left_inbox,
+        rank_score: decision.score,
+        reasons_data: decision.reasons,
+        model_id: "deterministic",
+        queue_state: queue_state_for(decision, needs_approval),
+        resolved_at: passive_result?(decision, needs_approval) ? Time.current : nil,
+        classification_version: CLASSIFICATION_VERSION
+      }
+      return attrs if preserve_enrichment?(record)
+
+      attrs.merge(
+        summary: decision.reasons.first.to_s,
+        risk_indicators_data: destination == "suspect" ? decision.reasons : [],
+        action_items_data: []
+      )
+    end
+
+    def preserve_enrichment?(record)
+      record.persisted? && record.enrichment_model_id.present?
+    end
+
     def enqueue_enrichment!(record)
+      return if preserve_enrichment?(record)
       return if ENV["CARNELIAN_OFFLINE_MODE"] == "true" || ENV["BETA_OFFLINE_MODE"] == "true"
 
       EnrichTriageJob.perform_later(record.id)
