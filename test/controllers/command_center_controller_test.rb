@@ -48,6 +48,22 @@ class CommandCenterControllerTest < ActionDispatch::IntegrationTest
     assert_select "h2 a", text: "archived-mail", count: 0
     subjects = css_select(".process-card h2 a").map { |node| node.text.strip }
     assert_equal [ "newer-inbox", "older-inbox" ], subjects
+    assert_select ".decision-btn strong", text: "Done"
+    assert_select ".decision-btn strong", text: "Archive"
+    assert_select ".decision-btn strong", text: "Focus", count: 0
+  end
+
+  test "Personal Process Done archives INBOX and keeps UNREAD" do
+    personal = EmailAccount.create!(name: "Personal", email: "personal-archive@example.com")
+    record = create_personal_inbox(personal, "archive-me", received_at: 1.hour.ago, labels: [ "INBOX", "UNREAD" ])
+
+    post done_triage_record_path(record)
+
+    labels = record.email_message.reload.remote_labels_data
+    refute_includes labels, "INBOX"
+    assert_includes labels, "UNREAD"
+    get processing_queue_path(account_id: personal.id)
+    assert_select "h2 a", text: "archive-me", count: 0
   end
 
   test "filters contain only their matching six-flat categories" do

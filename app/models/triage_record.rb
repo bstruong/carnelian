@@ -137,8 +137,13 @@ class TriageRecord < ApplicationRecord
   end
 
   def done!
-    # Queue-only: never archive or mark read in Gmail.
-    update!(queue_state: QUEUE_DONE, resolved_at: Time.current, snoozed_until: nil)
+    if email_account.personal_inbox?
+      archive_personal_inbox!
+      update!(queue_state: QUEUE_DONE, resolved_at: Time.current, snoozed_until: nil, left_inbox: true)
+    else
+      # Queue-only: never archive or mark read in Gmail.
+      update!(queue_state: QUEUE_DONE, resolved_at: Time.current, snoozed_until: nil)
+    end
   end
 
   def snooze_until!(time)
@@ -234,6 +239,14 @@ class TriageRecord < ApplicationRecord
   end
 
   private
+
+  def archive_personal_inbox!
+    labels = email_message.remote_labels_data.map(&:to_s)
+    return unless labels.include?("INBOX")
+
+    email_account.client.archive_inbox!(remote_id: email_message.remote_id, reason: "user_archive")
+    email_message.update!(remote_labels_data: labels - [ "INBOX" ])
+  end
 
   # Focus mail that still needs action stays open on Home; everything else leaves Process.
   def queue_completion_attrs(destination:, action_required:)
