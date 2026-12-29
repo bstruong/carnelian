@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inbox · Carnelian wireframe</title>
+<link rel="stylesheet" href="web-experience-wireframe.css">
+</head><body>
+<p class="banner">Wireframe · synthetic placeholders · spec PRs #86/#87 · not the live app</p>
+<div class="shell">
+<aside class="side">
+  <div class="brand"><span class="mark">C</span>Carnelian</div>
+  <div class="lbl">Session</div>
+  <a class="nav on" href="web-experience-wireframe-inbox.html">Inbox</a>
+  <a class="nav" href="web-experience-wireframe-review.html">Needs review <span class="badge">3</span></a>
+  <a class="nav" href="web-experience-wireframe-recs.html">Recommendations <span class="badge">3</span></a>
+  <a class="nav" href="web-experience-wireframe-noise.html">Archived noise</a>
+  <a class="nav" href="web-experience-wireframe-stats.html">Accuracy</a>
+  <div class="lbl">Accounts</div>
+  <a class="nav on" href="#all">All inboxes <span class="badge">12</span></a>
+  <a class="nav" href="#dev">Developer</a>
+  <a class="nav" href="#per">Personal</a>
+</aside>
+<main class="main">
+  <header class="head">
+    <div><h1>Inbox</h1><p class="sub">All connected inboxes, newest first. Filter without leaving this layout.</p></div>
+    <div class="chips" id="all"><a class="chip on" href="#all">All</a><a class="chip" href="#dev" id="dev">Developer</a><a class="chip" href="#per" id="per">Personal</a></div>
+  </header>
+  <article class="row">
+    <div><span class="who">Northwind Billing</span> <span class="acct">Developer</span>
+      <div class="meta">SYNTHETIC invoice ready · 12m</div>
+      <p class="snip">Your monthly statement is available to download.</p>
+      <div class="chips" style="margin-top:6px"><span class="lab">Receipts</span><span class="conf">96%</span></div></div>
+    <div class="acts"><button class="btn">Correct</button><button class="btn">Done</button></div>
+  </article>
+  <article class="row rev">
+    <div><span class="who">Campus Events</span> <span class="acct per">Personal</span>
+      <div class="meta">SYNTHETIC neighborhood potluck · 28m</div>
+      <p class="snip">Bring a dish and a folding chair this Saturday.</p>
+      <div class="chips" style="margin-top:6px"><span class="lab">Needs review</span><span class="conf lo">62%</span></div></div>
+    <div class="acts"><a class="btn pri" href="web-experience-wireframe-review.html">Review</a></div>
+  </article>
+  <article class="row">
+    <div><span class="who">Example Recruiter</span> <span class="acct">Developer</span>
+      <div class="meta">SYNTHETIC interview slot for Tuesday · 1h</div>
+      <p class="snip">Can you hold 10:00 for a 30-minute screen?</p>
+      <div class="chips" style="margin-top:6px"><span class="lab">Interviews</span><span class="conf">91%</span></div>
+      <div class="panel"><strong>One-click correct</strong> — stores a correction and trains this sender.
+        <div class="picks"><button class="chip">Applications</button><button class="chip on">Interviews</button><button class="chip">Recruiters</button><button class="btn pri">Save label</button></div>
+      </div></div>
+    <div class="acts"><button class="btn pri">Correct</button><button class="btn">Done</button></div>
+  </article>
+  <article class="row">
+    <div><span class="who">Security Desk</span> <span class="acct per">Personal</span>
+      <div class="meta">SYNTHETIC new sign-in notice · 2h</div>
+      <p class="snip">A new device signed in. People and security mail stay in Inbox.</p>
+      <div class="chips" style="margin-top:6px"><span class="lab">Security</span><span class="conf">98%</span></div></div>
+    <div class="acts"><button class="btn">Correct</button><button class="btn">Done</button></div>
+  </article>
+</main></div>
+<nav class="tab"><a class="on" href="web-experience-wireframe-mobile.html">Inbox</a><a href="web-experience-wireframe-review.html">Review</a><a href="web-experience-wireframe-recs.html">Suggest</a><a href="web-experience-wireframe-stats.html">Stats</a></nav>
+</body></html>
