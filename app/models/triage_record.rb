@@ -53,6 +53,12 @@ class TriageRecord < ApplicationRecord
       .joins(:email_message)
       .order(Arel.sql("email_messages.received_at DESC"), Arel.sql("email_messages.id DESC"))
   }
+  # Personal Home/Process: current Gmail INBOX, newest first. Ignores queue_state
+  # and job-search categories so auto-labeled mail still appears as work items.
+  scope :gmail_inbox, -> {
+    joins(:email_message).merge(EmailMessage.in_gmail_inbox)
+      .order(Arel.sql("email_messages.received_at DESC"), Arel.sql("email_messages.id DESC"))
+  }
   # Process queue: Suspect first, then newest received_at.
   scope :processing_queue, -> {
     where(queue_state: QUEUE_OPEN)

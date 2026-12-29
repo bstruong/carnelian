@@ -105,6 +105,53 @@ class TriageRecordTest < ActiveSupport::TestCase
     assert_includes @message.remote_labels_data, "UNREAD"
   end
 
+  test "gmail_inbox lists INBOX mail newest first regardless of category or queue state" do
+    @message.update!(received_at: 3.days.ago, remote_labels_data: [ "INBOX", "UNREAD" ])
+    @record.update!(
+      category: nil,
+      action_required: false,
+      status: TriageRecord::STATUS_AUTO_LABELED,
+      queue_state: TriageRecord::QUEUE_DONE
+    )
+
+    newer_msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "rem-inbox-new",
+      subject: "Newer inbox",
+      received_at: 1.hour.ago,
+      remote_labels_data: [ "INBOX" ]
+    )
+    newer = TriageRecord.create!(
+      email_account: @account,
+      email_message: newer_msg,
+      category: "Digests",
+      urgency: "P4",
+      confidence: 0.9,
+      status: TriageRecord::STATUS_AUTO_LABELED,
+      queue_state: TriageRecord::QUEUE_DONE
+    )
+
+    archived_msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "rem-inbox-archived",
+      subject: "Archived",
+      received_at: 10.minutes.ago,
+      remote_labels_data: [ "UNREAD" ]
+    )
+    TriageRecord.create!(
+      email_account: @account,
+      email_message: archived_msg,
+      category: "Security",
+      urgency: "P1",
+      confidence: 0.9,
+      action_required: true,
+      status: TriageRecord::STATUS_AUTO_LABELED,
+      queue_state: TriageRecord::QUEUE_OPEN
+    )
+
+    assert_equal [ newer.id, @record.id ], @account.triage_records.gmail_inbox.pluck(:id)
+  end
+
   test "actionable and processing_queue order newest received_at first" do
     @message.update!(received_at: 3.days.ago)
     @record.update!(

@@ -52,6 +52,30 @@ class EmailMessageTest < ActiveSupport::TestCase
     assert_not_includes unprocessed, m1
   end
 
+  test "in_gmail_inbox includes exact INBOX token and ignores archived or blank labels" do
+    inbox = EmailMessage.create!(
+      email_account: @account, remote_id: "rem-inbox", subject: "In inbox",
+      remote_labels_data: [ "INBOX", "UNREAD" ], received_at: 1.hour.ago
+    )
+    archived = EmailMessage.create!(
+      email_account: @account, remote_id: "rem-archived", subject: "Archived",
+      remote_labels_data: [ "UNREAD" ], received_at: 30.minutes.ago
+    )
+    blank = EmailMessage.create!(
+      email_account: @account, remote_id: "rem-blank", subject: "Blank labels"
+    )
+    named = EmailMessage.create!(
+      email_account: @account, remote_id: "rem-named", subject: "Named Inbox",
+      remote_labels_data: [ "Inbox" ]
+    )
+
+    inbox_ids = EmailMessage.in_gmail_inbox.where(email_account: @account).pluck(:id)
+    assert_equal [ inbox.id ], inbox_ids
+    assert_not_includes inbox_ids, archived.id
+    assert_not_includes inbox_ids, blank.id
+    assert_not_includes inbox_ids, named.id
+  end
+
   test "recent and account association default to newest received_at first" do
     older = EmailMessage.create!(
       email_account: @account,
