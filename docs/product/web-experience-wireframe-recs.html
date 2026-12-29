@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recommendations · Carnelian wireframe</title>
+<link rel="stylesheet" href="web-experience-wireframe.css">
+</head><body>
+<p class="banner">Wireframe · synthetic placeholders · spec PRs #86/#87 · not the live app</p>
+<div class="shell">
+<aside class="side">
+  <div class="brand"><span class="mark">C</span>Carnelian</div>
+  <div class="lbl">Session</div>
+  <a class="nav" href="web-experience-wireframe-inbox.html">Inbox</a>
+  <a class="nav" href="web-experience-wireframe-review.html">Needs review <span class="badge">3</span></a>
+  <a class="nav on" href="web-experience-wireframe-recs.html">Recommendations <span class="badge">3</span></a>
+  <a class="nav" href="web-experience-wireframe-noise.html">Archived noise</a>
+  <a class="nav" href="web-experience-wireframe-stats.html">Accuracy</a>
+  <div class="lbl">Kinds</div>
+  <a class="nav" href="#create">Create label</a>
+  <a class="nav" href="#merge">Merge labels</a>
+  <a class="nav" href="#reroute">Reroute sender</a>
+</aside>
+<main class="main">
+  <header class="head">
+    <div><h1>Recommendations</h1><p class="sub">Approve applies only that Gmail change. Dismiss stops the same idea from repeating.</p></div>
+  </header>
+  <article class="card" id="create">
+    <h2>Create label · Housing</h2>
+    <p class="ev">Personal · 14 messages · examples: SYNTHETIC lease renewal, SYNTHETIC HOA notice. New labels wait for Approve (S2).</p>
+    <p class="meta">Gmail change: create label Housing and apply it to the 14 listed messages.</p>
+    <div class="picks"><button class="btn pri">Approve</button><button class="btn">Dismiss</button></div>
+  </article>
+  <article class="card" id="merge">
+    <h2>Merge labels · Receipts ← Purchases</h2>
+    <p class="ev">Developer · 22 messages already sit in both trees. Merge moves mail; deleting the source label needs a second Approve.</p>
+    <p class="meta">Gmail change: apply Receipts to messages currently labeled Purchases. Do not delete Purchases yet.</p>
+    <div class="picks"><button class="btn pri">Approve</button><button class="btn">Dismiss</button></div>
+  </article>
+  <article class="card" id="reroute">
+    <h2>Reroute sender · Example Recruiter</h2>
+    <p class="ev">Developer · 6 recent threads labeled Applications; last 3 corrections chose Interviews.</p>
+    <p class="meta">Gmail change: route this sender to the existing Interviews label on Developer.</p>
+    <div class="picks"><button class="btn pri">Approve</button><button class="btn">Dismiss</button></div>
+  </article>
+</main></div>
+<nav class="tab"><a href="web-experience-wireframe-mobile.html">Inbox</a><a href="web-experience-wireframe-review.html">Review</a><a class="on" href="web-experience-wireframe-recs.html">Suggest</a><a href="web-experience-wireframe-stats.html">Stats</a></nav>
+</body></html>
