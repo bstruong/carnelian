@@ -17,11 +17,17 @@ class GmailApplyLabelIdsTest < ActiveSupport::TestCase
     assert_equal [ "Label_8" ], log[:add_labels]
   end
 
-  test "apply_label_ids skips unknown ids and does not invent labels" do
-    confirmed = @client.apply_label_ids(remote_id: "msg-p1-homelab-001", add_ids: [ "Label_missing" ], remove_ids: [])
+  test "apply_label_ids refuses unknown ids and does not invent labels" do
+    assert_raises(ArgumentError) do
+      @client.apply_label_ids(remote_id: "msg-p1-homelab-001", add_ids: [ "Label_missing" ], remove_ids: [])
+    end
+    assert_empty @client.applied_labels_log
+  end
 
-    assert_not_includes confirmed, "Label_missing"
-    assert_empty @client.applied_labels_log.last[:add_labels]
+  test "name-based label writes are refused" do
+    assert_raises(ArgumentError) { @client.apply_labels(remote_id: "msg-p1-homelab-001", add_labels: [ "Digests" ]) }
+    assert_raises(ArgumentError) { @client.batch_add_labels([ "msg-p1-homelab-001" ], add_labels: [ "Digests" ]) }
+    assert_empty @client.applied_labels_log
   end
 
   test "apply_label_ids refuses protected prefix removals" do

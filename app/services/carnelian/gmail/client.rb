@@ -7,7 +7,7 @@ require "googleauth"
 module Carnelian
   module Gmail
     class Client
-      FORBIDDEN_REMOVE_LABELS = %w[INBOX UNREAD].freeze
+      FORBIDDEN_REMOVE_LABELS = %w[INBOX UNREAD SPAM].freeze
 
       attr_reader :account, :missing_labels
 
@@ -78,6 +78,8 @@ module Carnelian
       end
 
       def apply_labels(remote_id:, add_labels: [], remove_labels: [])
+        raise ArgumentError, "Carnelian refuses name-based Gmail label writes"
+
         forbidden = Array(remove_labels).map(&:to_s) & FORBIDDEN_REMOVE_LABELS
         if forbidden.any?
           raise ArgumentError, "Carnelian must not remove Gmail system labels: #{forbidden.join(', ')}"
@@ -113,8 +115,10 @@ module Carnelian
         protected = remove_ids.select { |id| account.protected_label_name?(names[id]) }
         raise ArgumentError, "Carnelian must not remove protected labels: #{protected.join(', ')}" if protected.any?
 
-        add_ids.select! { |id| names.key?(id) }
-        remove_ids.select! { |id| names.key?(id) }
+        live = live_label_catalog
+        LabelWriteGuard.refuse_unknown!((add_ids + remove_ids).reject { |id| live.key?(id) })
+        forbidden = remove_ids.select { |id| LabelWriteGuard.system_label_id?(id) }
+        raise ArgumentError, "Carnelian must not remove Gmail system labels: #{forbidden.join(', ')}" if forbidden.any?
         return [] if add_ids.empty? && remove_ids.empty?
 
         req = Google::Apis::GmailV1::ModifyMessageRequest.new(add_label_ids: add_ids, remove_label_ids: remove_ids)
@@ -123,11 +127,18 @@ module Carnelian
 
       # Adds INBOX only via users.messages.batchModify. Never removes labels.
       def batch_add_inbox(remote_ids)
-        batch_add_labels(remote_ids, add_labels: [ "INBOX" ])
+        ids = Array(remote_ids).map(&:to_s).uniq
+        return true if ids.empty?
+
+        req = Google::Apis::GmailV1::BatchModifyMessagesRequest.new(ids: ids, add_label_ids: [ "INBOX" ], remove_label_ids: [])
+        with_gmail_backoff { @service.batch_modify_messages("me", req) }
+        true
       end
 
       # ADD-only batchModify. Never removes labels. Label names must resolve.
       def batch_add_labels(remote_ids, add_labels:)
+        raise ArgumentError, "Carnelian refuses name-based Gmail label writes"
+
         ids = Array(remote_ids).map(&:to_s).uniq
         adds = Array(add_labels).map(&:to_s).uniq
         return true if ids.empty? || adds.empty?
@@ -156,6 +167,11 @@ module Carnelian
 
       def update_user_label(*)
         LabelWriteGuard.refuse!("users.labels.update")
+      end
+
+      def live_label_catalog
+        res = @service.list_user_labels("me")
+        Array(res.labels).each_with_object({}) { |lbl, map| map[lbl.id.to_s] = lbl.name.to_s if lbl.id.present? }
       end
 
       def get_labels
