@@ -85,6 +85,45 @@ class RoutingServiceTest < ActiveSupport::TestCase
     assert_includes @message.reload.remote_labels_data, "Label_4"
   end
 
+  test "pre-v10 applied label names are not removal confirmation" do
+    map_digests!
+    @message.update!(remote_labels_data: [ "INBOX", "Label_8" ])
+
+    result = @router.apply!(@message, labels: [], previously_applied: [ "Digests" ])
+
+    assert_empty result[:remove_labels]
+    assert_includes @message.reload.remote_labels_data, "Label_8"
+  end
+
+  test "reclassify keeps Applications that Carnelian never confirmed" do
+    map_interviews_and_applications!
+    @message.update!(remote_labels_data: [ "INBOX", "Label_3" ])
+
+    result = @router.apply!(@message, labels: [ "Interviews" ], previously_applied: [ "Applications" ])
+
+    assert_equal [ "Label_4" ], result[:add_labels]
+    assert_empty result[:remove_labels]
+    assert_includes @message.reload.remote_labels_data, "Label_3"
+  end
+
+  test "apply never removes unmapped Recruiters or Label_2" do
+    map_interviews_and_applications!
+    @account.client.label_name_by_id = @account.client.label_name_by_id.merge("Label_2" => "UnmappedTwo")
+    Carnelian::LabelInventorySync.new(@account).sync!
+    @router = Carnelian::RoutingService.new(@account)
+    @message.update!(remote_labels_data: [ "INBOX", "Label_1", "Label_2" ])
+
+    result = @router.apply!(
+      @message,
+      labels: [ "Interviews" ],
+      previously_applied: [ "Label_1", "Label_2", "Recruiters" ]
+    )
+
+    assert_empty result[:remove_labels]
+    assert_includes @message.reload.remote_labels_data, "Label_1"
+    assert_includes @message.remote_labels_data, "Label_2"
+  end
+
   test "apply removes only previously applied managed labels" do
     map_digests!
     @account.category_label_mappings.find_by!(internal_category: "security").update!(gmail_label_id: "Label_31")

@@ -182,6 +182,10 @@ class EmailAccount < ApplicationRecord
     protected_label_prefixes.any? { |prefix| n == prefix || n.start_with?("#{prefix}/") }
   end
 
+  def mapped_gmail_label_ids
+    category_label_mappings.where.not(gmail_label_id: [ nil, "" ]).pluck(:gmail_label_id).map(&:to_s)
+  end
+
   # v10 re-triage waits until at least one category is mapped, unless the
   # operator explicitly opts in to unlabeled re-triage.
   def classification_retriage_ready?

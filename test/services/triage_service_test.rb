@@ -193,6 +193,34 @@ class TriageServiceTest < ActiveSupport::TestCase
     end
   end
 
+  test "first triage keeps filter Digests and unmapped Recruiters" do
+    map_developer_labels!
+    @account.client.label_name_by_id = @account.client.label_name_by_id.merge("Label_2" => "UnmappedTwo")
+    Carnelian::LabelInventorySync.new(@account).sync!
+    msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "sf-ruby-filter-1",
+      sender: "news@sfruby.example",
+      subject: "SF Ruby weekly",
+      body_plain: "This week in Ruby.",
+      raw_headers_data: { "List-Unsubscribe" => "<mailto:u@example.com>" },
+      remote_labels_data: [ "INBOX", "UNREAD", "Label_8", "Label_1", "Label_2" ]
+    )
+    @account.client.add_fixture(
+      remote_id: msg.remote_id, thread_id: "thread-sf-1", sender: msg.sender, subject: msg.subject,
+      snippet: msg.subject, body_plain: msg.body_plain, received_at: Time.current, raw_headers: {},
+      remote_labels: [ "INBOX", "UNREAD", "Label_8", "Label_1", "Label_2" ]
+    )
+
+    Carnelian::TriageService.new(msg).triage!
+
+    remote = msg.reload.remote_labels_data
+    assert_includes remote, "Label_8"
+    assert_includes remote, "Label_1"
+    assert_includes remote, "Label_2"
+    assert_empty Array(@account.client.applied_labels_log.last&.dig(:remove_labels))
+  end
+
   test "greenhouse application keeps filter-applied Interviews label" do
     map_interviews_and_applications!
     msg = EmailMessage.create!(
@@ -247,6 +275,13 @@ class TriageServiceTest < ActiveSupport::TestCase
   def map_interviews_and_applications!
     @account.category_label_mappings.find_by!(internal_category: "interviews").update!(gmail_label_id: "Label_4")
     @account.category_label_mappings.find_by!(internal_category: "applications").update!(gmail_label_id: "Label_3")
+  end
+
+  def map_developer_labels!
+    map_digests!
+    map_interviews_and_applications!
+    @account.category_label_mappings.find_by!(internal_category: "events").update!(gmail_label_id: "Label_29")
+    @account.category_label_mappings.find_by!(internal_category: "security").update!(gmail_label_id: "Label_31")
   end
 
   def with_enrichment_enqueue

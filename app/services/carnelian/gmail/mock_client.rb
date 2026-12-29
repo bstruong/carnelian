@@ -57,6 +57,7 @@ module Carnelian
         @missing_labels = requested.reject { |name| known.include?(name) || system_label?(name) }
         resolved_add = Array(add_labels).map(&:to_s) - @missing_labels
         resolved_remove = Array(remove_labels).map(&:to_s) - @missing_labels
+        resolved_remove.select! { |name| mapped_remove_name?(name) }
 
         @applied_labels_log << {
           remote_id: remote_id,
@@ -88,7 +89,9 @@ module Carnelian
         raise ArgumentError, "Carnelian must not remove protected labels: #{protected.join(', ')}" if protected.any?
 
         add_ids.select! { |id| names.key?(id) }
-        remove_ids.select! { |id| names.key?(id) }
+        remove_ids.select! { |id| names.key?(id) && mapped_remove_id?(id) }
+        return [] if add_ids.empty? && remove_ids.empty?
+
         @applied_labels_log << { remote_id: remote_id, add_labels: add_ids, remove_labels: remove_ids, applied_at: Time.current }
 
         msg = @messages.find { |m| m[:remote_id] == remote_id }
@@ -172,6 +175,19 @@ module Carnelian
       end
 
       private
+
+      def mapped_remove_id?(label_id)
+        return true unless account
+
+        account.mapped_gmail_label_ids.include?(label_id.to_s)
+      end
+
+      def mapped_remove_name?(name)
+        return true unless account
+
+        id = list_labels.find { |row| row[:name] == name.to_s }&.dig(:gmail_label_id)
+        id.present? && mapped_remove_id?(id)
+      end
 
       def system_label?(name)
         %w[INBOX UNREAD SENT SPAM STARRED IMPORTANT CATEGORY_PERSONAL CATEGORY_SOCIAL

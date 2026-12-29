@@ -90,6 +90,7 @@ module Carnelian
         label_map = resolve_labels(Array(add_labels) + Array(remove_labels))
         add_ids = Array(add_labels).filter_map { |l| label_map[l.to_s] }
         remove_ids = Array(remove_labels).filter_map { |l| label_map[l.to_s] }
+        remove_ids.select! { |id| mapped_remove_id?(id) }
 
         return true if add_ids.empty? && remove_ids.empty?
 
@@ -113,7 +114,7 @@ module Carnelian
         raise ArgumentError, "Carnelian must not remove protected labels: #{protected.join(', ')}" if protected.any?
 
         add_ids.select! { |id| names.key?(id) }
-        remove_ids.select! { |id| names.key?(id) }
+        remove_ids.select! { |id| names.key?(id) && mapped_remove_id?(id) }
         return [] if add_ids.empty? && remove_ids.empty?
 
         req = Google::Apis::GmailV1::ModifyMessageRequest.new(add_label_ids: add_ids, remove_label_ids: remove_ids)
@@ -218,6 +219,10 @@ module Carnelian
 
       def history_message_ids(entry, field)
         Array(entry.public_send(field)).filter_map { |change| change.message&.id }
+      end
+
+      def mapped_remove_id?(label_id)
+        account.mapped_gmail_label_ids.include?(label_id.to_s)
       end
 
       def authorize_credentials!

@@ -155,12 +155,9 @@ module Carnelian
       Array(labels).compact.map(&:to_s).filter_map { |name| LEGACY_LABEL_REMAP.key?(name) ? LEGACY_LABEL_REMAP[name] : name }.uniq
     end
 
+    # Pre-v10 applied_labels stored names. Names are not confirmation.
     def resolve_applied_ids(values)
-      Array(values).map(&:to_s).filter_map do |value|
-        next value if account.gmail_labels.exists?(gmail_label_id: value)
-
-        account.gmail_labels.find_by(name: value)&.gmail_label_id
-      end
+      Array(values).map(&:to_s).select { |value| account.gmail_labels.exists?(gmail_label_id: value) }
     end
 
     def protected_label_id?(label_id)
