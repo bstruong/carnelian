@@ -25,11 +25,17 @@
             <%= sender_avatar(message.sender) %>
             <div>
               <strong><%= sender_name(message.sender) %></strong>
-              <span><%= message.sender %> · <%= short_time_ago(message.received_at) %><% if view_all %> · <%= record.email_account.name %><% end %></span>
+              <span><%= message.sender %> · <%= short_time_ago(message.received_at) %><% if view_all %> · <span class="account-chip"><%= record.email_account.name %></span><% end %></span>
             </div>
           </div>
           <h2><%= link_to message.subject, email_message_path(message) %></h2>
-          <p><%= record.summary.presence || record.reasons_data.first %></p>
+          <p><%= plain_preview(record.summary.presence || message.snippet.presence || record.reasons_data.first) %></p>
+          <% labels = record.applied_labels_data.presence || record.suggested_labels_data %>
+          <% if labels.any? %>
+            <div class="record-labels">
+              <% labels.each do |lbl| %><span class="label-pill label-pill-sm"><%= lbl %></span><% end %>
+            </div>
+          <% end %>
           <div class="reason-chips">
             <% record.reasons_data.first(3).each do |reason| %><span><%= reason %></span><% end %>
           </div>
