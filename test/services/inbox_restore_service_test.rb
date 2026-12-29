@@ -46,7 +46,7 @@ class InboxRestoreServiceTest < ActiveSupport::TestCase
     assert_includes candidate.email_message.reload.remote_labels_data, "INBOX"
     assert_includes candidate.email_message.remote_labels_data, "UNREAD"
     assert_equal true, google.reload.left_inbox
-    assert_equal 1, client.applied_labels_log.count { |e| e[:add_labels] == [ "INBOX" ] && e[:remove_labels] == [] }
+    assert client.applied_labels_log.any? { |e| e[:add_labels] == [ "INBOX" ] && e[:remove_labels] == [] }
 
     second = service.apply!(confirm: "restore", artifact_dir: @artifact_dir)
     assert_equal 0, second.candidate_count

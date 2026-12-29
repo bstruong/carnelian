@@ -39,6 +39,7 @@ module Carnelian
 
     def apply!(confirm:, artifact_dir: default_artifact_dir, batch_size: BATCH_SIZE)
       raise ArgumentError, "Legacy relabel apply refused (confirm must be #{CONFIRM_TOKEN})" unless confirm.to_s == CONFIRM_TOKEN
+      Carnelian::Gmail::LabelWriteGuard.refuse_modify!(account: @account, method_name: "users.messages.batchModify", reason: "Carnelian refuses name-based Gmail label writes")
 
       added = 0
       skipped = 0

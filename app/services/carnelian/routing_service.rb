@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 module Carnelian
-  # Applies Gmail taxonomy label mutations only — never removes INBOX/UNREAD.
-  # Destination keys stay focus/hold/briefing/suspect/mute for queue UX;
-  # Gmail labels are the six flat names (mute/focus/hold → no primary label).
+  # Applies and removes only existing mapped label ids. Never creates labels.
+  # Destination keys stay focus/hold/briefing/suspect/mute for queue UX.
+  # Removals require apply-time provenance; never INBOX/UNREAD/SPAM/CATEGORY_* or Keep/*.
   class RoutingService
     DESTINATIONS = %w[focus hold briefing suspect mute].freeze
 
@@ -58,30 +58,38 @@ module Carnelian
     end
 
     # Resolve Gmail writes by mapped label_id. NULL mappings skip labeling.
+    # Removals use apply-time provenance ids only — never names or remote_labels.
     def apply!(email_message, labels:, previously_applied: nil)
       account.seed_null_category_mappings!
       add_ids = mapped_label_ids(labels)
       managed_ids = mapped_label_ids(Carnelian::InternalCategories::ALL)
-      prior_ids = resolve_applied_ids(previously_applied)
-      # Only strip labels Carnelian previously applied and confirmed.
+      prior_ids = provenance_ids(previously_applied)
       removable = prior_ids & managed_ids
-      remove_ids = (removable - add_ids).reject { |id| protected_label_id?(id) }
+      remove_ids = (removable - add_ids).reject { |id| protected_label_id?(id) || Carnelian::Gmail::LabelWriteGuard.system_label_id?(id) }
       add_ids = add_ids.reject { |id| protected_label_id?(id) }
 
       confirmed = []
+      newly = []
       unless add_ids.empty? && remove_ids.empty?
-        confirmed = Array(account.client.apply_label_ids(remote_id: email_message.remote_id, add_ids: add_ids, remove_ids: remove_ids)).map(&:to_s)
+        confirmed = Array(account.client.apply_label_ids(
+          remote_id: email_message.remote_id,
+          add_ids: add_ids,
+          remove_ids: remove_ids,
+          provenance_ids: prior_ids
+        )).map(&:to_s)
+        newly = Array(account.client.last_newly_applied_ids).map(&:to_s)
       end
 
-      applied = add_ids.select { |id| confirmed.include?(id) }
       removed = remove_ids.reject { |id| confirmed.include?(id) }
+      kept = prior_ids - removed
+      provenance = (kept + newly).uniq
 
-      if applied.any? || removed.any?
+      if newly.any? || removed.any?
         current = email_message.remote_labels_data
-        email_message.update!(remote_labels_data: (current + applied - removed).uniq)
+        email_message.update!(remote_labels_data: (current + newly - removed).uniq)
       end
 
-      { add_labels: applied, remove_labels: removed }
+      { add_labels: provenance, remove_labels: removed }
     end
 
     def mapped_label_ids(labels)
@@ -155,12 +163,9 @@ module Carnelian
       Array(labels).compact.map(&:to_s).filter_map { |name| LEGACY_LABEL_REMAP.key?(name) ? LEGACY_LABEL_REMAP[name] : name }.uniq
     end
 
-    def resolve_applied_ids(values)
-      Array(values).map(&:to_s).filter_map do |value|
-        next value if account.gmail_labels.exists?(gmail_label_id: value)
-
-        account.gmail_labels.find_by(name: value)&.gmail_label_id
-      end
+    # Stored names are not provenance. Only inventory ids Carnelian recorded.
+    def provenance_ids(values)
+      Array(values).map(&:to_s).select { |value| account.gmail_labels.exists?(gmail_label_id: value) }
     end
 
     def protected_label_id?(label_id)

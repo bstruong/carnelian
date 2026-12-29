@@ -7,15 +7,17 @@ require "googleauth"
 module Carnelian
   module Gmail
     class Client
-      FORBIDDEN_REMOVE_LABELS = %w[INBOX UNREAD].freeze
+      FORBIDDEN_REMOVE_LABELS = %w[INBOX UNREAD SPAM].freeze
 
-      attr_reader :account, :missing_labels
+      attr_reader :account, :missing_labels, :last_newly_applied_ids
 
       def initialize(account)
         @account = account
         @missing_labels = []
-        @service = Google::Apis::GmailV1::GmailService.new
-        @service.authorization = authorize_credentials!
+        @last_newly_applied_ids = []
+        inner = Google::Apis::GmailV1::GmailService.new
+        inner.authorization = authorize_credentials!
+        @service = LabelWriteGuard::Service.new(inner, account)
       end
 
       def fetch_messages(limit: 25, query: "newer_than:30d", page_token: nil)
@@ -77,84 +79,81 @@ module Carnelian
       end
 
       def apply_labels(remote_id:, add_labels: [], remove_labels: [])
-        forbidden = Array(remove_labels).map(&:to_s) & FORBIDDEN_REMOVE_LABELS
-        if forbidden.any?
-          raise ArgumentError, "Carnelian must not remove Gmail system labels: #{forbidden.join(', ')}"
-        end
-
-        protected = Array(remove_labels).map(&:to_s).select { |n| Carnelian::GmailLabels.protected_name?(n) }
-        if protected.any?
-          raise ArgumentError, "Carnelian must not remove protected labels: #{protected.join(', ')}"
-        end
-
-        label_map = resolve_labels(Array(add_labels) + Array(remove_labels))
-        add_ids = Array(add_labels).filter_map { |l| label_map[l.to_s] }
-        remove_ids = Array(remove_labels).filter_map { |l| label_map[l.to_s] }
-
-        return true if add_ids.empty? && remove_ids.empty?
-
-        req = Google::Apis::GmailV1::ModifyMessageRequest.new(
-          add_label_ids: add_ids,
-          remove_label_ids: remove_ids
-        )
-        @service.modify_message("me", remote_id, req)
-        true
+        LabelWriteGuard.refuse_modify!(account: account, method_name: "users.messages.modify", reason: "Carnelian refuses name-based Gmail label writes")
       end
 
-      # Modify by immutable Gmail label ids. Returns confirmed labelIds from the API.
-      def apply_label_ids(remote_id:, add_ids: [], remove_ids: [])
+      # Modify by immutable Gmail label ids. Removals require apply-time provenance ids.
+      def apply_label_ids(remote_id:, add_ids: [], remove_ids: [], provenance_ids: [])
         add_ids = Array(add_ids).map(&:to_s).uniq
         remove_ids = Array(remove_ids).map(&:to_s).uniq
-        forbidden = remove_ids & FORBIDDEN_REMOVE_LABELS
-        raise ArgumentError, "Carnelian must not remove Gmail system labels: #{forbidden.join(', ')}" if forbidden.any?
-
-        names = list_labels.to_h { |row| [ row[:gmail_label_id], row[:name] ] }
-        protected = remove_ids.select { |id| account.protected_label_name?(names[id]) }
-        raise ArgumentError, "Carnelian must not remove protected labels: #{protected.join(', ')}" if protected.any?
-
-        add_ids.select! { |id| names.key?(id) }
-        remove_ids.select! { |id| names.key?(id) }
+        provenance_ids = Array(provenance_ids).map(&:to_s).uniq
+        @last_newly_applied_ids = []
         return [] if add_ids.empty? && remove_ids.empty?
 
+        live = live_label_catalog
+        unknown = (add_ids + remove_ids).reject { |id| live.key?(id) }
+        LabelWriteGuard.refuse_modify!(account: account, method_name: "users.messages.modify", reason: "Carnelian refuses unknown Gmail label ids: #{unknown.join(', ')}") if unknown.any?
+
+        forbidden = remove_ids.select { |id| LabelWriteGuard.system_label_id?(id) || FORBIDDEN_REMOVE_LABELS.include?(id) }
+        LabelWriteGuard.refuse_modify!(account: account, method_name: "users.messages.modify", reason: "Carnelian must not remove Gmail system labels: #{forbidden.join(', ')}") if forbidden.any?
+
+        protected = remove_ids.select { |id| account.protected_label_name?(live[id]) }
+        LabelWriteGuard.refuse_modify!(account: account, method_name: "users.messages.modify", reason: "Carnelian must not remove protected labels: #{protected.join(', ')}") if protected.any?
+
+        unowned = remove_ids - provenance_ids
+        LabelWriteGuard.refuse_modify!(account: account, method_name: "users.messages.modify", reason: "Carnelian refuses label removal without apply-time provenance: #{unowned.join(', ')}") if unowned.any?
+
+        before = current_label_ids(remote_id)
+        LabelWriteGuard.log_call!(account: account, method_name: "users.messages.modify", remote_id: remote_id, add_ids: add_ids, remove_ids: remove_ids, reason: "routing", provenance: provenance_ids)
         req = Google::Apis::GmailV1::ModifyMessageRequest.new(add_label_ids: add_ids, remove_label_ids: remove_ids)
-        Array(@service.modify_message("me", remote_id, req).label_ids)
+        confirmed = Array(@service.modify_message("me", remote_id, req).label_ids).map(&:to_s)
+        @last_newly_applied_ids = add_ids.select { |id| !before.include?(id) && confirmed.include?(id) }
+        confirmed
       end
 
-      # Adds INBOX only via users.messages.batchModify. Never removes labels.
       def batch_add_inbox(remote_ids)
-        batch_add_labels(remote_ids, add_labels: [ "INBOX" ])
+        batch_add_label_ids(remote_ids, add_ids: [ "INBOX" ])
       end
 
-      # ADD-only batchModify. Never removes labels. Label names must resolve.
       def batch_add_labels(remote_ids, add_labels:)
+        LabelWriteGuard.refuse_modify!(account: account, method_name: "users.messages.batchModify", reason: "Carnelian refuses name-based Gmail label writes")
+      end
+
+      def batch_add_label_ids(remote_ids, add_ids:)
         ids = Array(remote_ids).map(&:to_s).uniq
-        adds = Array(add_labels).map(&:to_s).uniq
-        return true if ids.empty? || adds.empty?
+        add_ids = Array(add_ids).map(&:to_s).uniq
+        return true if ids.empty? || add_ids.empty?
 
-        label_map = resolve_labels(adds)
-        add_ids = adds.filter_map { |name| label_map[name] }
-        return true if add_ids.empty?
+        live = live_label_catalog
+        unknown = add_ids.reject { |id| live.key?(id) }
+        LabelWriteGuard.refuse_modify!(account: account, method_name: "users.messages.batchModify", reason: "Carnelian refuses unknown Gmail label ids: #{unknown.join(', ')}") if unknown.any?
 
-        req = Google::Apis::GmailV1::BatchModifyMessagesRequest.new(
-          ids: ids,
-          add_label_ids: add_ids,
-          remove_label_ids: []
-        )
+        LabelWriteGuard.log_call!(account: account, method_name: "users.messages.batchModify", add_ids: add_ids, remove_ids: [], reason: "batch_add")
+        req = Google::Apis::GmailV1::BatchModifyMessagesRequest.new(ids: ids, add_label_ids: add_ids, remove_label_ids: [])
         with_gmail_backoff { @service.batch_modify_messages("me", req) }
         true
       end
 
-      # Deletes a user label by exact name. Allowlist enforced by callers.
       def delete_label_by_name!(name)
-        label_name = name.to_s
-        raise ArgumentError, "refusing blank label delete" if label_name.blank?
+        LabelWriteGuard.refuse!(account: account, method_name: "users.labels.delete")
+      end
 
-        label_map = resolve_labels([ label_name ])
-        label_id = label_map[label_name]
-        raise ArgumentError, "Gmail label not found: #{label_name}" if label_id.blank?
+      def create_user_label(*)
+        LabelWriteGuard.refuse!(account: account, method_name: "users.labels.create")
+      end
 
-        with_gmail_backoff { @service.delete_user_label("me", label_id) }
-        true
+      def update_user_label(*)
+        LabelWriteGuard.refuse!(account: account, method_name: "users.labels.update")
+      end
+
+      def live_label_catalog
+        res = @service.list_user_labels("me")
+        Array(res.labels).each_with_object({}) do |lbl, map|
+          id = lbl.id.to_s
+          next if id.blank?
+
+          map[id] = lbl.name.to_s
+        end
       end
 
       def get_labels
@@ -216,6 +215,14 @@ module Carnelian
         raise unless e.status_code == 404
       end
 
+      def current_label_ids(remote_id)
+        Array(@service.get_user_message("me", remote_id, format: "minimal").label_ids).map(&:to_s)
+      rescue Google::Apis::ClientError => e
+        raise unless e.status_code == 404
+
+        []
+      end
+
       def history_message_ids(entry, field)
         Array(entry.public_send(field)).filter_map { |change| change.message&.id }
       end
@@ -239,23 +246,6 @@ module Carnelian
         end
 
         client
-      end
-
-      # Exact-name resolve only — never create labels (L5). Missing names are
-      # skipped and recorded on +missing_labels+ for admin surfacing.
-      def resolve_labels(label_names)
-        existing = @service.list_user_labels("me").labels || []
-        map = existing.each_with_object({}) { |lbl, h| h[lbl.name] = lbl.id }
-
-        @missing_labels = Array(label_names).map(&:to_s).uniq.reject { |name| map.key?(name) }
-        if @missing_labels.any?
-          Rails.logger.warn(
-            "[carnelian.gmail] Missing Gmail labels (not created): #{@missing_labels.join(', ')} " \
-            "account_id=#{account.id}"
-          )
-        end
-
-        map
       end
 
       def parse_message(msg)

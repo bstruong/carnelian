@@ -43,23 +43,17 @@ class RoutingServiceTest < ActiveSupport::TestCase
   end
 
   test "client rejects INBOX or UNREAD removals" do
-    assert_raises(ArgumentError) { @account.client.apply_labels(remote_id: @message.remote_id, add_labels: [], remove_labels: [ "INBOX" ]) }
-    assert_raises(ArgumentError) { @account.client.apply_labels(remote_id: @message.remote_id, add_labels: [], remove_labels: [ "UNREAD" ]) }
+    assert_raises(ArgumentError) { @account.client.apply_label_ids(remote_id: @message.remote_id, add_ids: [], remove_ids: [ "INBOX" ], provenance_ids: [ "INBOX" ]) }
+    assert_raises(ArgumentError) { @account.client.apply_label_ids(remote_id: @message.remote_id, add_ids: [], remove_ids: [ "UNREAD" ], provenance_ids: [ "UNREAD" ]) }
   end
 
-  test "client rejects protected label removals and soft-fails missing names" do
+  test "client rejects name-based writes and protected removals" do
     assert_raises(ArgumentError) do
       @account.client.apply_labels(remote_id: @message.remote_id, add_labels: [], remove_labels: [ "Keep" ])
     end
-
-    @account.client.apply_labels(
-      remote_id: @message.remote_id,
-      add_labels: [ "Digests", "DoesNotExistFlat" ],
-      remove_labels: []
-    )
-    log = @account.client.applied_labels_log.last
-    assert_equal [ "Digests" ], log[:add_labels]
-    assert_includes @account.client.missing_labels, "DoesNotExistFlat"
+    assert_raises(ArgumentError) do
+      @account.client.apply_labels(remote_id: @message.remote_id, add_labels: [ "Digests" ], remove_labels: [])
+    end
   end
 
   test "first apply does not remove user-added managed labels" do
@@ -77,12 +71,47 @@ class RoutingServiceTest < ActiveSupport::TestCase
     map_interviews_and_applications!
     @account.category_label_mappings.find_by!(internal_category: "digests").update!(gmail_label_id: "Label_8")
     @message.update!(remote_labels_data: [ "INBOX", "Label_3", "Label_4" ])
+    @account.client.add_fixture(
+      remote_id: @message.remote_id, thread_id: "t-route", sender: @message.sender,
+      subject: @message.subject, snippet: "", body_plain: "", received_at: Time.current,
+      raw_headers: {}, remote_labels: [ "INBOX", "Label_3", "Label_4" ]
+    )
 
     result = @router.apply!(@message, labels: [ "Digests" ], previously_applied: [ "Label_3" ])
 
     assert_equal [ "Label_8" ], result[:add_labels]
     assert_equal [ "Label_3" ], result[:remove_labels]
     assert_includes @message.reload.remote_labels_data, "Label_4"
+  end
+
+  test "pre-v10 applied label names are not removal confirmation" do
+    map_digests!
+    @account.category_label_mappings.find_by!(internal_category: "applications").update!(gmail_label_id: "Label_3")
+    @message.update!(remote_labels_data: [ "INBOX", "Label_8" ])
+
+    result = @router.apply!(@message, labels: [ "Applications" ], previously_applied: [ "Digests" ])
+
+    assert_equal [ "Label_3" ], result[:add_labels]
+    assert_empty result[:remove_labels]
+  end
+
+  test "reclassify keeps a mapped label Carnelian did not newly apply" do
+    map_digests!
+    @account.category_label_mappings.find_by!(internal_category: "applications").update!(gmail_label_id: "Label_3")
+    @message.update!(remote_labels_data: [ "INBOX", "Label_8" ])
+    @account.client.add_fixture(
+      remote_id: @message.remote_id, thread_id: "t-filter", sender: @message.sender,
+      subject: @message.subject, snippet: "", body_plain: "", received_at: Time.current,
+      raw_headers: {}, remote_labels: [ "INBOX", "Label_8" ]
+    )
+
+    first = @router.apply!(@message, labels: [ "Digests" ])
+    assert_empty first[:add_labels]
+
+    result = @router.apply!(@message, labels: [ "Applications" ], previously_applied: first[:add_labels])
+    assert_equal [ "Label_3" ], result[:add_labels]
+    assert_empty result[:remove_labels]
+    assert_includes @message.reload.remote_labels_data, "Label_8"
   end
 
   test "apply removes only previously applied managed labels" do

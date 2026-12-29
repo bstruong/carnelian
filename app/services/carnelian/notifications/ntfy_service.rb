@@ -117,6 +117,22 @@ module Carnelian
           backfill.update!(failure_notified_at: nil)
         end
 
+        # Loud alert when a Gmail label write is blocked. No mailbox content.
+        def notify_gmail_label_blocked!(account_id:, method_name:)
+          @sent_notifications ||= []
+          ntfy_url = ENV["NTFY_URL"].presence
+          payload = {
+            topic: ntfy_url&.split("/")&.last || "carnelian-email",
+            title: "Carnelian blocked a Gmail label write",
+            message: "method=#{method_name} account_id=#{account_id}",
+            priority: 5,
+            tags: [ "rotating_light", "warning" ]
+          }
+          @sent_notifications << payload
+          dispatch!(ntfy_url, payload) if ntfy_url.present? || Rails.env.test?
+          payload
+        end
+
         # One alert while local LLM is down. No-op when NTFY_URL is unset.
         def notify_inference_unreachable!(endpoint: Carnelian::Inference::Client.resolved_base_url)
           @sent_notifications ||= []

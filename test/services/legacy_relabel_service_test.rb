@@ -52,12 +52,9 @@ class LegacyRelabelServiceTest < ActiveSupport::TestCase
 
     service = Carnelian::LegacyRelabelService.new(@account, client: @client)
     assert_raises(ArgumentError) { service.apply!(confirm: "nope", artifact_dir: @dir) }
-    result = service.apply!(confirm: "relabel", artifact_dir: @dir, batch_size: 10)
-    assert_equal 1, result.added_count
-    assert_includes briefing.reload.remote_labels_data, "Digests"
+    assert_raises(ArgumentError) { service.apply!(confirm: "relabel", artifact_dir: @dir, batch_size: 10) }
+    refute_includes briefing.reload.remote_labels_data, "Digests"
     assert_includes briefing.remote_labels_data, "UNREAD"
-    assert_equal "mute", ignore.triage_record.reload.destination
-    assert_equal true, service.verify!(artifact_dir: @dir).ok
   end
 
   test "dry_run apply verify resolve Label_* ids via Gmail catalog" do
@@ -93,10 +90,7 @@ class LegacyRelabelServiceTest < ActiveSupport::TestCase
     assert_equal false, before.ok
     assert_equal 1, before.unmapped_required_count
 
-    applied = service.apply!(confirm: "relabel", artifact_dir: @dir, batch_size: 10)
-    assert_equal 1, applied.added_count
-    assert_includes needing.reload.remote_labels_data, "Digests"
-    assert_equal "mute", ignore.triage_record.reload.destination
-    assert_equal true, service.verify!(artifact_dir: @dir).ok
+    assert_raises(ArgumentError) { service.apply!(confirm: "relabel", artifact_dir: @dir, batch_size: 10) }
+    refute_includes needing.reload.remote_labels_data, "Digests"
   end
 end
