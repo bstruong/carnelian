@@ -135,6 +135,15 @@ module Carnelian
         confirmed
       end
 
+      # User click only: remove INBOX. Never UNREAD or other system labels.
+      def archive_inbox!(remote_id:, reason: LabelWriteGuard::USER_ARCHIVE)
+        LabelWriteGuard.refuse_unless_user_archive!(reason, account: account, remote_id: remote_id)
+        req = Google::Apis::GmailV1::ModifyMessageRequest.new(add_label_ids: [], remove_label_ids: [ "INBOX" ])
+        Array(@service.with_call_context(reason: LabelWriteGuard::USER_ARCHIVE, provenance: [ LabelWriteGuard::USER_ARCHIVE ]) {
+          @service.modify_message("me", remote_id, req)
+        }.label_ids).map(&:to_s)
+      end
+
       # Adds INBOX only via users.messages.batchModify. Never removes labels.
       def batch_add_inbox(remote_ids)
         ids = Array(remote_ids).map(&:to_s).uniq

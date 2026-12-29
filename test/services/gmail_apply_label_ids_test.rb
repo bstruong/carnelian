@@ -62,6 +62,20 @@ class GmailApplyLabelIdsTest < ActiveSupport::TestCase
     assert_equal 3, Carnelian::Notifications::NtfyService.sent_notifications.size
   end
 
+  test "archive_inbox removes INBOX only when reason is user_archive" do
+    @client.add_fixture(remote_id: "msg-archive-1", remote_labels: [ "INBOX", "UNREAD", "Label_8" ])
+
+    @client.archive_inbox!(remote_id: "msg-archive-1")
+
+    log = @client.applied_labels_log.last
+    assert_equal [], log[:add_labels]
+    assert_equal [ "INBOX" ], log[:remove_labels]
+    labels = @client.fetch_full_message("msg-archive-1")[:remote_labels]
+    assert_equal [ "UNREAD", "Label_8" ], labels
+    assert_raises(ArgumentError) { @client.archive_inbox!(remote_id: "msg-archive-1", reason: "routing") }
+    assert_raises(ArgumentError) { @client.apply_label_ids(remote_id: "msg-archive-1", add_ids: [], remove_ids: [ "INBOX" ]) }
+  end
+
   test "gmail service wrapper logs every api call" do
     io = StringIO.new
     previous, Rails.logger = Rails.logger, ActiveSupport::Logger.new(io)
