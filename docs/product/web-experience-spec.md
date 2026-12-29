@@ -1,11 +1,11 @@
-# Carnelian web experience — product spec (1 of 2)
+# Carnelian web experience — product spec
 
 **Status:** Draft for Brian. Docs only; no application change ships with this file.
 **Date:** 2026-12-29. **Audience:** Brian (product) and agents implementing later bets.
 
 Carnelian is the self-hosted app Brian uses to read and organize Gmail. This
-document states the target web experience. Part 2 (stacked PR) covers the data
-model, metrics, Shape Up bets, and open questions.
+document states the target web experience: local-model labeling, review gating,
+corrections, recommendations, a unified inbox, and Gmail write safety.
 
 **Privacy in this file:** account labels are **Developer** and **Personal**. No
 mailbox addresses, contact names, or hostnames. Inference is described as a
@@ -131,4 +131,109 @@ Inbox.
 Developer Done may remain a local queue action until a later bet extends
 user-archive to every account. Personal Done / Archive already removes `INBOX`.
 
-_Continued in the stacked PR: data model, success metrics, Shape Up bets, open questions._
+## Data model additions
+
+These records are product additions. Exact columns land in later bets via Rails
+generators. Existing tables that stay in use: `email_accounts`, `email_messages`,
+`triage_records`, `sender_rules`, `gmail_labels`.
+
+### Confidence
+
+Each classification of a message stores a score used by Needs review.
+
+| Field | Purpose |
+|-------|---------|
+| `confidence` | 0–1 score from the local classifier (`triage_records` already has a float; the product meaning becomes the review gate) |
+| `confidence_band` | `high` or `review`; `review` when below the threshold |
+| `classifier_labels` | Predicted existing Gmail label name or names for that account |
+| `classified_at` / `model_id` | When and which local model produced the score |
+| `noise_archive` | True only when safety rule S1 applied |
+
+### Corrections
+
+Stored when Brian relabels, moves, confirms, or overrides a label in Carnelian.
+
+| Field | Purpose |
+|-------|---------|
+| `email_account_id` | Account scope; labels are per account |
+| `email_message_id` | The message Brian corrected |
+| `from_labels` / `to_labels` | Labels before and after the correction |
+| `source` | `relabel`, `review_confirm`, or `review_override` |
+| `created_at` | When Brian acted |
+
+Corrections drive few-shot retrieval of similar past corrections. They stay
+on-host. Retrieval may use subject and snippet already stored by sync; bodies
+are not copied into the correction row.
+
+### Sender rules
+
+Keep per-account `sender_rules`. Extend meaning:
+
+- `source` already includes `manual` and `correction`; corrections continue to
+  write rules.
+- Target is an existing Gmail label on that account.
+- A `noise` flag may allow S1 auto-archive when the classifier is confident.
+- Provenance points at the correction that last taught the rule.
+
+Email-address rules beat domain rules. Manual rules beat learned rules.
+
+### Recommendations
+
+| Field | Purpose |
+|-------|---------|
+| `kind` | `create_label`, `merge_labels`, or `reroute_sender` |
+| `email_account_id` | Account the change belongs to |
+| `payload` | Proposed names, sender, and destination label |
+| `evidence` | Counts and example message ids, not bodies |
+| `status` | `pending`, `approved`, or `dismissed` |
+| `decided_at` | When Brian approved or dismissed |
+
+Approve is the only path that may create a Gmail label.
+
+## Success metrics
+
+Measure on dogfood with Developer and Personal. Metric exports omit message
+contents.
+
+| Metric | Target after a learning period |
+|--------|--------------------------------|
+| Classification accuracy versus Brian's later corrections | ≥ 90% on high-confidence mail |
+| Share of new mail that lands in Needs review | ≤ 15% |
+| Share of high-confidence mail later corrected | ≤ 5% |
+| Minutes per day in inbox (Carnelian session time) | Trend down versus a Gmail baseline |
+| Auto-archive of non-noise mail | 0 |
+| Unapproved label create, rename, or delete | 0 |
+| `Keep` / `Keep/*` or system-label removals | 0 |
+| Recommendation approve versus dismiss | Track; do not optimize for volume |
+
+Capture baseline minutes per day in the first week before auto-organize ships.
+
+## Phased rollout (Shape Up bets)
+
+Each bet is independently reviewable. Web first. No bet is deployed from a
+cloud agent.
+
+| Bet | Appetite | Scope |
+|-----|----------|-------|
+| B1 Unified inbox | small | All-accounts view plus per-account filter; same row actions; responsive layout pass |
+| B2 Local classify and confidence | medium | Local model picks existing labels; score stored; low confidence goes to Needs review; no cloud LLM |
+| B3 Corrections and stats | medium | Relabel or move stores a correction; few-shot retrieval plus sender rules; accuracy and correction stats on screen |
+| B4 Noise archive | small | Safety rule S1 only; tests that people and security mail stay in Inbox |
+| B5 Recommendations | medium | Suggest create, merge, or reroute; apply only after Approve |
+| B6 PWA polish | small | Installable, usable touch targets, last synced list available as a PWA shell |
+| B7 Hotwire Native Android | later | Wrap the same pages; minimum Android 9 / API 28. iOS deferred |
+
+B1 can ship on current routing. B2 through B5 change how mail is organized and
+wait for B1's session shape. B7 waits until web daily-drive is stable.
+
+## Open questions
+
+1. Which local model and runtime run on the GPU server (context size, quant)?
+2. What is the latency budget per message at sync time versus interactive relabel?
+3. Is the confidence threshold one global number, or per account and per label?
+4. Does Developer Done / Archive also remove `INBOX` in this generation?
+5. After approval, may a merge also delete the source label, or only move messages?
+6. How long are corrections retained, and may retrieval use subject and snippet?
+7. If the local model is down, does new mail sit unlabeled in Inbox, or wait in Needs review?
+8. Does the existing deterministic ranker stay as a prior, a fallback, or retire once local classify meets the accuracy bar?
+
