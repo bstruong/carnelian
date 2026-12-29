@@ -31,6 +31,24 @@ class CommandCenterControllerTest < ActionDispatch::IntegrationTest
     assert_equal 0, @account.triage_records.processing_queue.count
   end
 
+  test "all-accounts Process lists Personal INBOX mail with Developer queue mail" do
+    personal = EmailAccount.create!(name: "Personal", email: "personal-all-process@example.com")
+    create_personal_inbox(personal, "personal-all-inbox", received_at: 20.minutes.ago, labels: [ "INBOX" ])
+    create_record("developer-queue", category: "reference", destination: "hold",
+      status: TriageRecord::STATUS_PENDING_APPROVAL, queue_state: TriageRecord::QUEUE_OPEN)
+
+    get processing_queue_path
+
+    assert_response :success
+    assert_select ".process-card", count: 2
+    assert_select ".queue-progress strong", text: "2"
+    assert_select "h2 a", text: "personal-all-inbox"
+    assert_select "h2 a", text: "developer-queue"
+    assert_select ".process-sender span", text: /Personal/
+    assert_select ".decision-btn strong", text: "Done"
+    assert_select ".decision-btn strong", text: "Focus"
+  end
+
   test "Personal Process lists current INBOX mail newest first" do
     personal = EmailAccount.create!(name: "Personal", email: "personal-process@example.com")
     create_personal_inbox(personal, "older-inbox", received_at: 2.days.ago, labels: [ "INBOX" ])

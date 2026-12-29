@@ -5,7 +5,7 @@
   <div>
     <p class="eyebrow"><%= @personal_inbox ? "Gmail INBOX" : "Inbox zero" %></p>
     <h1 class="command-title">Process</h1>
-    <p class="command-subtitle"><%= @personal_inbox ? "Current inbox mail, newest first." : "Make one decision, teach Carnelian, move on." %></p>
+    <p class="command-subtitle"><%= view_all ? "All connected inboxes, newest first." : (@personal_inbox ? "Current inbox mail, newest first." : "Make one decision, teach Carnelian, move on.") %></p>
   </div>
   <div class="queue-progress">
     <strong><%= @remaining_count %></strong>
@@ -23,7 +23,7 @@
             <%= sender_avatar(message.sender) %>
             <div>
               <strong><%= sender_name(message.sender) %></strong>
-              <span><%= message.sender %> · <%= short_time_ago(message.received_at) %></span>
+              <span><%= message.sender %> · <%= short_time_ago(message.received_at) %><% if view_all %> · <%= record.email_account.name %><% end %></span>
             </div>
           </div>
           <h2><%= link_to message.subject, email_message_path(message) %></h2>

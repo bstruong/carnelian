@@ -34,6 +34,11 @@ class InboxSessionTest < ActiveSupport::TestCase
     assert_equal 2, session.process_count
   end
 
+  test "all-accounts process lists personal INBOX mail newest first" do
+    session = Carnelian::InboxSession.new(accounts: [ @developer, @personal ])
+    assert_equal [ @personal_record.id, @dev_record.id ], session.process_records.map(&:id)
+  end
+
   private
 
   def create_record(account, subject, received_at:, labels:, category:, action_required:, queue_state:, status:, destination:)
