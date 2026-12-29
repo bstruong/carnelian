@@ -30,6 +30,13 @@ class GmailApplyLabelIdsTest < ActiveSupport::TestCase
     assert_empty @client.applied_labels_log
   end
 
+  test "apply_label_ids refuses removals without apply-time provenance" do
+    assert_raises(ArgumentError) do
+      @client.apply_label_ids(remote_id: "msg-p1-homelab-001", add_ids: [], remove_ids: [ "Label_8" ])
+    end
+    assert_empty @client.applied_labels_log
+  end
+
   test "apply_label_ids refuses protected prefix removals" do
     @client.listed_labels = [ { gmail_label_id: "Label_keep", name: "Keep/Offers-Contracts" } ]
 

@@ -3,7 +3,7 @@
 module Carnelian
   module Gmail
     class MockClient
-      attr_reader :account, :applied_labels_log, :missing_labels
+      attr_reader :account, :applied_labels_log, :missing_labels, :last_newly_applied_ids
       attr_writer :label_name_by_id, :available_labels, :listed_labels
 
       def initialize(account = nil)
@@ -78,9 +78,14 @@ module Carnelian
         true
       end
 
-      def apply_label_ids(remote_id:, add_ids: [], remove_ids: [])
+      def apply_label_ids(remote_id:, add_ids: [], remove_ids: [], provenance_ids: [])
         add_ids = Array(add_ids).map(&:to_s).uniq
         remove_ids = Array(remove_ids).map(&:to_s).uniq
+        provenance_ids = Array(provenance_ids).map(&:to_s).uniq
+        @last_newly_applied_ids = []
+        unowned = remove_ids - provenance_ids
+        raise ArgumentError, "Carnelian refuses label removal without apply-time provenance: #{unowned.join(', ')}" if unowned.any?
+
         forbidden = remove_ids & Client::FORBIDDEN_REMOVE_LABELS
         raise ArgumentError, "Carnelian must not remove Gmail system labels: #{forbidden.join(', ')}" if forbidden.any?
 
@@ -99,6 +104,7 @@ module Carnelian
         current = msg ? Array(msg[:remote_labels]) : []
         confirmed = (current + add_ids - remove_ids).uniq
         msg[:remote_labels] = confirmed if msg
+        @last_newly_applied_ids = add_ids.select { |id| !current.include?(id) && confirmed.include?(id) }
         confirmed
       end
 

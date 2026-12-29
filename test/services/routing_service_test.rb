@@ -78,9 +78,9 @@ class RoutingServiceTest < ActiveSupport::TestCase
     result = @router.apply!(@message, labels: [ "Digests" ], previously_applied: [ "Label_3" ])
 
     assert_equal [ "Label_8" ], result[:add_labels]
-    assert_empty result[:remove_labels]
+    assert_equal [ "Label_3" ], result[:remove_labels]
     assert_includes @message.reload.remote_labels_data, "Label_4"
-    assert_includes @message.remote_labels_data, "Label_3"
+    refute_includes @message.remote_labels_data, "Label_3"
   end
 
   test "apply removes only previously applied managed labels" do
@@ -91,6 +91,15 @@ class RoutingServiceTest < ActiveSupport::TestCase
       labels: [ "Digests" ],
       previously_applied: [ "Label_31", "Keep", "Employers/Acme" ]
     )
+
+    assert_equal [ "Label_8" ], result[:add_labels]
+    assert_equal [ "Label_31" ], result[:remove_labels]
+  end
+
+  test "name tokens are not provenance for removals" do
+    map_digests!
+    @account.category_label_mappings.find_by!(internal_category: "security").update!(gmail_label_id: "Label_31")
+    result = @router.apply!(@message, labels: [ "Digests" ], previously_applied: [ "Security" ])
 
     assert_equal [ "Label_8" ], result[:add_labels]
     assert_empty result[:remove_labels]
