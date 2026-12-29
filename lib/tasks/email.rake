@@ -1049,8 +1049,7 @@ namespace :email do
     triage_count = 0
     candidates = (Array(messages) + Carnelian::TriageService.stale_for(account).to_a).uniq
     candidates.each do |msg|
-      stale = msg.triage_record&.classification_version != Carnelian::TriageService::CLASSIFICATION_VERSION
-      next unless !msg.triaged? || stale
+      next unless Carnelian::TriageService.needs_triage?(msg)
 
       Carnelian::TriageService.new(msg).triage!
       triage_count += 1
