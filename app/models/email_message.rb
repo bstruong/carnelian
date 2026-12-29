@@ -8,6 +8,13 @@ class EmailMessage < ApplicationRecord
 
   scope :recent, -> { order(received_at: :desc, id: :desc) }
   scope :unprocessed, -> { left_outer_joins(:triage_record).where(triage_records: { id: nil }) }
+  # Current Gmail INBOX: exact system label id stored by sync in remote_labels JSON.
+  scope :in_gmail_inbox, -> {
+    where(
+      "EXISTS (SELECT 1 FROM json_each(COALESCE(email_messages.remote_labels, '[]')) WHERE json_each.value = ?)",
+      "INBOX"
+    )
+  }
 
   def triaged?
     triage_record.present?

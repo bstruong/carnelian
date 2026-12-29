@@ -13,6 +13,18 @@ class EmailAccountDeveloperDefaultsTest < ActiveSupport::TestCase
     account = EmailAccount.create!(name: "Personal", email: "personal-defaults@example.com")
     assert_equal false, account.settings_data["file_job_applications"]
     assert_equal false, account.settings_data["linkedin_dms_only"]
+    assert account.personal_inbox?
+    assert_not account.developer_inbox?
+  end
+
+  test "personal_inbox? matches Personal name and Developer stays off" do
+    personal = EmailAccount.create!(name: "Personal", email: "personal-flag@example.com")
+    developer = EmailAccount.create!(name: "Developer", email: "dev-flag@example.com")
+    other = EmailAccount.create!(name: "Dash Test", email: "dash-flag@example.com")
+
+    assert personal.personal_inbox?
+    assert_not developer.personal_inbox?
+    assert_not other.personal_inbox?
   end
 
   test "explicit stored false on Developer is not overridden" do

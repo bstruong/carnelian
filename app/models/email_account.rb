@@ -106,6 +106,10 @@ class EmailAccount < ApplicationRecord
     name.to_s.match?(/\bdeveloper\b/i)
   end
 
+  def personal_inbox?
+    name.to_s.match?(/\bpersonal\b/i)
+  end
+
   def settings_data
     stored =
       if settings.blank?
