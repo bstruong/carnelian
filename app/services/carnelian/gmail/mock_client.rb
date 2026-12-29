@@ -95,7 +95,7 @@ module Carnelian
         raise ArgumentError, "Carnelian must not remove protected labels: #{protected.join(', ')}" if protected.any?
 
         live = live_label_catalog
-        LabelWriteGuard.refuse_unknown!((add_ids + remove_ids).reject { |id| live.key?(id) })
+        LabelWriteGuard.refuse_unknown!((add_ids + remove_ids).reject { |id| live.key?(id) }, account: account)
         forbidden_system = remove_ids.select { |id| LabelWriteGuard.system_label_id?(id) }
         raise ArgumentError, "Carnelian must not remove Gmail system labels: #{forbidden_system.join(', ')}" if forbidden_system.any?
         @applied_labels_log << { remote_id: remote_id, add_labels: add_ids, remove_labels: remove_ids, applied_at: Time.current }
@@ -124,15 +124,15 @@ module Carnelian
       end
 
       def delete_label_by_name!(name)
-        LabelWriteGuard.refuse!("users.labels.delete")
+        LabelWriteGuard.refuse!("users.labels.delete", account: account)
       end
 
       def create_user_label(*)
-        LabelWriteGuard.refuse!("users.labels.create")
+        LabelWriteGuard.refuse!("users.labels.create", account: account)
       end
 
       def update_user_label(*)
-        LabelWriteGuard.refuse!("users.labels.update")
+        LabelWriteGuard.refuse!("users.labels.update", account: account)
       end
 
       def deleted_labels

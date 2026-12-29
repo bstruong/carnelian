@@ -123,11 +123,12 @@ module Carnelian
         raise ArgumentError, "Carnelian must not remove protected labels: #{protected.join(', ')}" if protected.any?
 
         live = live_label_catalog
-        LabelWriteGuard.refuse_unknown!((add_ids + remove_ids).reject { |id| live.key?(id) })
+        LabelWriteGuard.refuse_unknown!((add_ids + remove_ids).reject { |id| live.key?(id) }, account: account)
         forbidden = remove_ids.select { |id| LabelWriteGuard.system_label_id?(id) }
         raise ArgumentError, "Carnelian must not remove Gmail system labels: #{forbidden.join(', ')}" if forbidden.any?
         return [] if add_ids.empty? && remove_ids.empty?
 
+        LabelWriteGuard.log_call!(account: account, method_name: "users.messages.modify", remote_id: remote_id, add_ids: add_ids, remove_ids: remove_ids, provenance: provenance_ids)
         before = Array(@service.get_user_message("me", remote_id, format: "minimal").label_ids).map(&:to_s)
         req = Google::Apis::GmailV1::ModifyMessageRequest.new(add_label_ids: add_ids, remove_label_ids: remove_ids)
         confirmed = Array(@service.modify_message("me", remote_id, req).label_ids).map(&:to_s)
@@ -168,15 +169,15 @@ module Carnelian
 
       # Deletes a user label by exact name. Allowlist enforced by callers.
       def delete_label_by_name!(name)
-        LabelWriteGuard.refuse!("users.labels.delete")
+        LabelWriteGuard.refuse!("users.labels.delete", account: account)
       end
 
       def create_user_label(*)
-        LabelWriteGuard.refuse!("users.labels.create")
+        LabelWriteGuard.refuse!("users.labels.create", account: account)
       end
 
       def update_user_label(*)
-        LabelWriteGuard.refuse!("users.labels.update")
+        LabelWriteGuard.refuse!("users.labels.update", account: account)
       end
 
       def live_label_catalog

@@ -46,9 +46,12 @@ class GmailApplyLabelIdsTest < ActiveSupport::TestCase
   end
 
   test "label create update and delete are refused" do
+    Carnelian::Notifications::NtfyService.sent_notifications = []
     assert_raises(ArgumentError) { @client.create_user_label(name: "CarnelianNew") }
     assert_raises(ArgumentError) { @client.update_user_label(id: "Label_8", name: "Renamed") }
     assert_raises(ArgumentError) { @client.delete_label_by_name!("Digests") }
     assert_empty @client.deleted_labels
+    assert_equal 3, Carnelian::Notifications::NtfyService.sent_notifications.size
+    assert_equal "Carnelian blocked a Gmail label write", Carnelian::Notifications::NtfyService.sent_notifications.first[:title]
   end
 end
