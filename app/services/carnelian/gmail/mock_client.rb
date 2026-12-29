@@ -42,6 +42,8 @@ module Carnelian
       end
 
       def apply_labels(remote_id:, add_labels: [], remove_labels: [])
+        raise ArgumentError, "Carnelian refuses name-based Gmail label writes"
+
         forbidden = Array(remove_labels).map(&:to_s) & Client::FORBIDDEN_REMOVE_LABELS
         if forbidden.any?
           raise ArgumentError, "Carnelian must not remove Gmail system labels: #{forbidden.join(', ')}"
@@ -87,8 +89,10 @@ module Carnelian
         protected = remove_ids.select { |id| protected_name.call(names[id]) }
         raise ArgumentError, "Carnelian must not remove protected labels: #{protected.join(', ')}" if protected.any?
 
-        add_ids.select! { |id| names.key?(id) }
-        remove_ids.select! { |id| names.key?(id) }
+        live = live_label_catalog
+        LabelWriteGuard.refuse_unknown!((add_ids + remove_ids).reject { |id| live.key?(id) })
+        forbidden_system = remove_ids.select { |id| LabelWriteGuard.system_label_id?(id) }
+        raise ArgumentError, "Carnelian must not remove Gmail system labels: #{forbidden_system.join(', ')}" if forbidden_system.any?
         @applied_labels_log << { remote_id: remote_id, add_labels: add_ids, remove_labels: remove_ids, applied_at: Time.current }
 
         msg = @messages.find { |m| m[:remote_id] == remote_id }
@@ -99,14 +103,18 @@ module Carnelian
       end
 
       def batch_add_inbox(remote_ids)
-        batch_add_labels(remote_ids, add_labels: [ "INBOX" ])
+        Array(remote_ids).each { |remote_id| apply_label_ids(remote_id: remote_id, add_ids: [ "INBOX" ], remove_ids: []) }
+        true
       end
 
       def batch_add_labels(remote_ids, add_labels:)
-        Array(remote_ids).each do |remote_id|
-          apply_labels(remote_id: remote_id, add_labels: Array(add_labels), remove_labels: [])
-        end
-        true
+        raise ArgumentError, "Carnelian refuses name-based Gmail label writes"
+      end
+
+      def live_label_catalog
+        catalog = label_name_by_id.transform_keys(&:to_s).transform_values(&:to_s)
+        list_labels.each { |row| catalog[row[:gmail_label_id].to_s] = row[:name].to_s }
+        catalog
       end
 
       def delete_label_by_name!(name)

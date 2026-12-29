@@ -322,14 +322,9 @@ namespace :email do
     puts "  artifact: #{result.artifact_path}"
   end
 
-  desc "APPLY legacy relabel (ADD-only). Requires CONFIRM=relabel."
+  desc "APPLY legacy relabel is disabled. Carnelian refuses name-based label writes."
   task :legacy_relabel_apply, [ :identifier ] => :environment do |_t, args|
-    abort "Refusing APPLY without CONFIRM=relabel" unless ENV["CONFIRM"].to_s == Carnelian::LegacyRelabelService::CONFIRM_TOKEN
-    account = resolve_email_account!(args[:identifier])
-    result = Carnelian::LegacyRelabelService.new(account).apply!(confirm: ENV["CONFIRM"])
-    puts "Legacy relabel APPLY account ##{account.id}"
-    puts "  added: #{result.added_count} skipped: #{result.skipped_count} failed: #{result.failed_count}"
-    puts "  artifact: #{result.artifact_path}"
+    abort "Carnelian refuses name-based Gmail label writes"
   end
 
   desc "Verify legacy→flat mappings satisfied (Briefing⇒Digests). Exit 1 on gaps."

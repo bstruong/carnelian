@@ -43,23 +43,20 @@ class RoutingServiceTest < ActiveSupport::TestCase
   end
 
   test "client rejects INBOX or UNREAD removals" do
-    assert_raises(ArgumentError) { @account.client.apply_labels(remote_id: @message.remote_id, add_labels: [], remove_labels: [ "INBOX" ]) }
-    assert_raises(ArgumentError) { @account.client.apply_labels(remote_id: @message.remote_id, add_labels: [], remove_labels: [ "UNREAD" ]) }
+    assert_raises(ArgumentError) { @account.client.apply_label_ids(remote_id: @message.remote_id, add_ids: [], remove_ids: [ "INBOX" ]) }
+    assert_raises(ArgumentError) { @account.client.apply_label_ids(remote_id: @message.remote_id, add_ids: [], remove_ids: [ "UNREAD" ]) }
   end
 
-  test "client rejects protected label removals and soft-fails missing names" do
+  test "client rejects protected label removals and unknown ids" do
+    @account.client.listed_labels = @account.client.list_labels + [ { gmail_label_id: "Label_keep", name: "Keep" } ]
     assert_raises(ArgumentError) do
-      @account.client.apply_labels(remote_id: @message.remote_id, add_labels: [], remove_labels: [ "Keep" ])
+      @account.client.apply_label_ids(remote_id: @message.remote_id, add_ids: [], remove_ids: [ "Label_keep" ])
     end
 
-    @account.client.apply_labels(
-      remote_id: @message.remote_id,
-      add_labels: [ "Digests", "DoesNotExistFlat" ],
-      remove_labels: []
-    )
-    log = @account.client.applied_labels_log.last
-    assert_equal [ "Digests" ], log[:add_labels]
-    assert_includes @account.client.missing_labels, "DoesNotExistFlat"
+    assert_raises(ArgumentError) do
+      @account.client.apply_label_ids(remote_id: @message.remote_id, add_ids: [ "Label_8", "Label_missing" ], remove_ids: [])
+    end
+    assert_empty @account.client.applied_labels_log
   end
 
   test "first apply does not remove user-added managed labels" do
@@ -81,8 +78,9 @@ class RoutingServiceTest < ActiveSupport::TestCase
     result = @router.apply!(@message, labels: [ "Digests" ], previously_applied: [ "Label_3" ])
 
     assert_equal [ "Label_8" ], result[:add_labels]
-    assert_equal [ "Label_3" ], result[:remove_labels]
+    assert_empty result[:remove_labels]
     assert_includes @message.reload.remote_labels_data, "Label_4"
+    assert_includes @message.remote_labels_data, "Label_3"
   end
 
   test "apply removes only previously applied managed labels" do
@@ -95,7 +93,7 @@ class RoutingServiceTest < ActiveSupport::TestCase
     )
 
     assert_equal [ "Label_8" ], result[:add_labels]
-    assert_equal [ "Label_31" ], result[:remove_labels]
+    assert_empty result[:remove_labels]
   end
 
   test "normalizes legacy destination keys" do

@@ -16,6 +16,10 @@ module Carnelian
         SYSTEM_LABEL_IDS.include?(token) || token.start_with?("CATEGORY_")
       end
 
+      def refuse_unknown!(ids)
+        raise ArgumentError, "Carnelian refuses unknown Gmail label ids: #{ids.join(', ')}" if ids.any?
+      end
+
       def refuse!(method_name)
         raise ArgumentError, "#{ERROR} (#{method_name})"
       end

@@ -61,11 +61,8 @@ module Carnelian
     def apply!(email_message, labels:, previously_applied: nil)
       account.seed_null_category_mappings!
       add_ids = mapped_label_ids(labels)
-      managed_ids = mapped_label_ids(Carnelian::InternalCategories::ALL)
-      prior_ids = resolve_applied_ids(previously_applied)
-      # Only strip labels Carnelian previously applied and confirmed.
-      removable = prior_ids & managed_ids
-      remove_ids = (removable - add_ids).reject { |id| protected_label_id?(id) }
+      # Removals stay off until apply-time provenance lands.
+      remove_ids = []
       add_ids = add_ids.reject { |id| protected_label_id?(id) }
 
       confirmed = []
