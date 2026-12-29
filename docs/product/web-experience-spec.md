@@ -226,6 +226,57 @@ cloud agent.
 B1 can ship on current routing. B2 through B5 change how mail is organized and
 wait for B1's session shape. B7 waits until web daily-drive is stable.
 
+## Sync with Gmail and transition plan
+
+Brian approved this section on 2026-12-29.
+
+### Gmail is the source of truth
+
+Carnelian mirrors Gmail. It does not own mailbox state.
+
+- Incremental sync uses the Gmail History API. Each account stores `historyId`.
+  On a short poll interval Carnelian calls `history.list`. If that `historyId`
+  is expired, it falls back to a full resync.
+- Optional near-real-time updates use `users.watch` plus a Google Cloud Pub/Sub
+  **PULL** subscription. PULL needs no public inbound endpoint. Stay on the
+  free tier only.
+- Sync covers labels, INBOX / archive, read state, and deletes, whatever their
+  source (Carnelian, the Gmail UI, filters, or another agent).
+
+### Conflict rule
+
+Gmail's current state wins. Carnelian re-applies a label only when the user
+made that decision inside Carnelian.
+
+### Change attribution
+
+- Changes the user makes **inside Carnelian** are training signal (corrections).
+- Changes from **outside** Carnelian — other agents such as Gemini or Grok Bot,
+  the Gmail UI, and Gmail filters — are logged separately as **external
+  changes**. They are **not** treated as corrections unless the user confirms
+  them in Carnelian.
+
+A later bet may add an `external_changes` record: account, message, labels
+before and after, source (`gmail_ui`, `gmail_filter`, `agent`), and nullable
+`confirmed_at`. Logs omit message bodies.
+
+### Transition plan
+
+**Phase 1 — shadow mode.** Existing tools keep managing the inbox. Carnelian
+predicts labels only and measures agreement against what actually happens.
+That produces a real accuracy number. This phase does not write labels and
+does not auto-archive noise.
+
+**Phase 2 — hand-off.** When accuracy passes a user-chosen threshold,
+Carnelian takes over labeling and noise auto-archive (S1). Other agents switch
+to acting through Carnelian's MCP server instead of writing Gmail directly, so
+their actions are attributed and recorded.
+
+**Phase 3 — Carnelian primary.** Other agents become clients of Carnelian.
+Existing Gmail filters and agent-side sender rules (for example, treating
+certain job-board emails as noise) migrate into Carnelian sender rules and are
+retired.
+
 ## Open questions
 
 1. Which local model and runtime run on the GPU server (context size, quant)?
@@ -236,4 +287,7 @@ wait for B1's session shape. B7 waits until web daily-drive is stable.
 6. How long are corrections retained, and may retrieval use subject and snippet?
 7. If the local model is down, does new mail sit unlabeled in Inbox, or wait in Needs review?
 8. Does the existing deterministic ranker stay as a prior, a fallback, or retire once local classify meets the accuracy bar?
+9. What poll interval should History API sync use before optional Pub/Sub watch is enabled?
+10. What accuracy threshold should the user choose before Phase 2 hand-off?
+11. How should Pub/Sub PULL be set up on the free tier (topic, subscription, watch renewal) with no public inbound endpoint?
 
