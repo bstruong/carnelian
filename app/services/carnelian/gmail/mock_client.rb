@@ -110,13 +110,15 @@ module Carnelian
       end
 
       def delete_label_by_name!(name)
-        label_name = name.to_s
-        raise ArgumentError, "refusing blank label delete" if label_name.blank?
-        raise ArgumentError, "Gmail label not found: #{label_name}" unless get_labels.include?(label_name)
+        LabelWriteGuard.refuse!("users.labels.delete")
+      end
 
-        @deleted_labels ||= []
-        @deleted_labels << label_name
-        true
+      def create_user_label(*)
+        LabelWriteGuard.refuse!("users.labels.create")
+      end
+
+      def update_user_label(*)
+        LabelWriteGuard.refuse!("users.labels.update")
       end
 
       def deleted_labels

@@ -353,17 +353,9 @@ namespace :email do
     puts "  artifact: #{result.artifact_path}"
   end
 
-  desc "DELETE 8 legacy Gmail labels. Requires CONFIRM=DELETE_LEGACY and passing verify."
+  desc "DELETE legacy Gmail labels is disabled. Carnelian never deletes labels."
   task :legacy_label_delete_apply, [ :identifier ] => :environment do |_t, args|
-    abort "Refusing DELETE without CONFIRM=DELETE_LEGACY" unless ENV["CONFIRM"].to_s == Carnelian::LegacyLabelDeleteService::CONFIRM_TOKEN
-    account = resolve_email_account!(args[:identifier])
-    result = Carnelian::LegacyLabelDeleteService.new(account).delete!(confirm: ENV["CONFIRM"])
-    puts "Legacy label DELETE account ##{account.id}"
-    puts "  deleted: #{result.deleted.join(', ')}"
-    puts "  failed: #{result.failed.join(', ')}"
-    puts "  ok: #{result.ok}"
-    puts "  artifact: #{result.artifact_path}"
-    abort "Legacy label DELETE had failures" unless result.ok
+    abort Carnelian::Gmail::LabelWriteGuard::ERROR
   end
 
   desc "Sync messages for an account: bin/rails email:sync[account_id_or_email,limit]"

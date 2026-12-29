@@ -31,4 +31,11 @@ class GmailApplyLabelIdsTest < ActiveSupport::TestCase
       @client.apply_label_ids(remote_id: "msg-p1-homelab-001", add_ids: [], remove_ids: [ "Label_keep" ])
     end
   end
+
+  test "label create update and delete are refused" do
+    assert_raises(ArgumentError) { @client.create_user_label(name: "CarnelianNew") }
+    assert_raises(ArgumentError) { @client.update_user_label(id: "Label_8", name: "Renamed") }
+    assert_raises(ArgumentError) { @client.delete_label_by_name!("Digests") }
+    assert_empty @client.deleted_labels
+  end
 end

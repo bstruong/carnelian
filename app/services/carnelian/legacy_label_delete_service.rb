@@ -37,6 +37,7 @@ module Carnelian
 
     def delete!(confirm:, artifact_dir: default_artifact_dir, require_verify: true)
       raise ArgumentError, "Legacy label delete refused (confirm must be #{CONFIRM_TOKEN})" unless confirm.to_s == CONFIRM_TOKEN
+      Carnelian::Gmail::LabelWriteGuard.refuse!("users.labels.delete")
 
       if require_verify
         verify = Carnelian::LegacyRelabelService.new(@account, client: gmail).verify!(artifact_dir: artifact_dir)
