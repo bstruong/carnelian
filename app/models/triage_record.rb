@@ -24,10 +24,15 @@ class TriageRecord < ApplicationRecord
   QUEUE_DISMISSED = "dismissed"
   QUEUE_STATES = [ QUEUE_OPEN, QUEUE_SNOOZED, QUEUE_DONE, QUEUE_DISMISSED ].freeze
 
+  BAND_HIGH = "high"
+  BAND_REVIEW = "review"
+  CONFIDENCE_BANDS = [ BAND_HIGH, BAND_REVIEW ].freeze
+
   validates :email_message_id, uniqueness: true
   validates :status, inclusion: { in: STATUSES }
   validates :queue_state, inclusion: { in: QUEUE_STATES }
   validates :destination, inclusion: { in: Carnelian::RoutingService::DESTINATIONS }, allow_nil: true
+  validates :confidence_band, inclusion: { in: CONFIDENCE_BANDS }, allow_nil: true
 
   scope :pending_approval, -> {
     where(status: STATUS_PENDING_APPROVAL)
@@ -85,6 +90,22 @@ class TriageRecord < ApplicationRecord
   scope :snoozed_due, -> {
     where(queue_state: QUEUE_SNOOZED).where(snoozed_until: ..Time.current)
   }
+  scope :needs_review, -> {
+    where(confidence_band: BAND_REVIEW)
+      .joins(:email_message)
+      .order(Arel.sql("email_messages.received_at DESC"), Arel.sql("email_messages.id DESC"))
+  }
+  scope :classify_pending, -> { where(classify_pending: true) }
+
+  def classifier_labels_data
+    return [] if classifier_labels.blank?
+
+    JSON.parse(classifier_labels) rescue []
+  end
+
+  def classifier_labels_data=(arr)
+    self.classifier_labels = Array(arr).to_json
+  end
 
   def suggested_labels_data
     return [] if suggested_labels.blank?
