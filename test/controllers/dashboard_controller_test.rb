@@ -37,6 +37,20 @@ class DashboardControllerTest < ActionDispatch::IntegrationTest
     assert_select ".action-subject", text: "Dashboard Test"
   end
 
+  test "all-accounts Home lists Personal INBOX mail with Developer actionable mail" do
+    @msg.update!(received_at: 1.hour.ago)
+    personal = EmailAccount.create!(name: "Personal", email: "personal-unified@example.com")
+    create_inbox_record(personal, "Personal inbox item", received_at: 10.minutes.ago, labels: [ "INBOX" ])
+
+    get root_path
+    assert_response :success
+    assert_select ".action-subject", text: "Personal inbox item"
+    assert_select ".action-subject", text: "Dashboard Test"
+    assert_select ".action-identity span", text: /Personal/
+    subjects = css_select(".action-subject").map { |node| node.text.strip }
+    assert_equal [ "Personal inbox item", "Dashboard Test" ], subjects
+  end
+
   test "hides promotional mail from Home" do
     @record.update!(
       status: TriageRecord::STATUS_AUTO_LABELED,
