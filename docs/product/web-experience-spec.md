@@ -128,8 +128,8 @@ Noise for S1 is mail whose existing label or high-confidence class is a digest,
 receipt, or alert. People mail, security mail, and unlabeled mail stay in
 Inbox.
 
-Developer Done may remain a local queue action until a later bet extends
-user-archive to every account. Personal Done / Archive already removes `INBOX`.
+Developer and Personal Done / Archive both remove `INBOX` in Gmail on the
+user's click only. Personal already ships that write.
 
 ## Data model additions
 
@@ -162,8 +162,9 @@ Stored when Brian relabels, moves, confirms, or overrides a label in Carnelian.
 | `created_at` | When Brian acted |
 
 Corrections drive few-shot retrieval of similar past corrections. They stay
-on-host. Retrieval may use subject and snippet already stored by sync; bodies
-are not copied into the correction row.
+on-host, are kept indefinitely, and each one is deletable. Retrieval uses
+sender, subject, and snippet only, never the full body. Bodies are not copied
+into the correction row.
 
 ### Sender rules
 
@@ -222,9 +223,11 @@ cloud agent.
 | B5 Recommendations | medium | Suggest create, merge, or reroute; apply only after Approve |
 | B6 PWA polish | small | Installable, usable touch targets, last synced list available as a PWA shell |
 | B7 Hotwire Native Android | later | Wrap the same pages; minimum Android 9 / API 28. iOS deferred |
+| B8 Eval harness | medium | Offline harness in-repo; golden set stays on the self-hosted deployment; gate model, prompt, threshold, and rule changes |
 
 B1 can ship on current routing. B2 through B5 change how mail is organized and
-wait for B1's session shape. B7 waits until web daily-drive is stable.
+wait for B1's session shape. B7 waits until web daily-drive is stable. B8
+should land before Phase 2 hand-off so live labeling is gated by evals.
 
 ## Sync with Gmail and transition plan
 
@@ -235,11 +238,11 @@ Brian approved this section on 2026-12-29.
 Carnelian mirrors Gmail. It does not own mailbox state.
 
 - Incremental sync uses the Gmail History API. Each account stores `historyId`.
-  On a short poll interval Carnelian calls `history.list`. If that `historyId`
+  Carnelian polls `history.list` every 60 s per account. If that `historyId`
   is expired, it falls back to a full resync.
-- Optional near-real-time updates use `users.watch` plus a Google Cloud Pub/Sub
-  **PULL** subscription. PULL needs no public inbound endpoint. Stay on the
-  free tier only.
+- Pub/Sub is deferred because 60 s polling is enough. A later optional bet may
+  add `users.watch` plus a Google Cloud Pub/Sub **PULL** subscription. PULL
+  needs no public inbound endpoint and stays on the free tier only.
 - Sync covers labels, INBOX / archive, read state, and deletes, whatever their
   source (Carnelian, the Gmail UI, filters, or another agent).
 
@@ -267,8 +270,9 @@ predicts labels only and measures agreement against what actually happens.
 That produces a real accuracy number. This phase does not write labels and
 does not auto-archive noise.
 
-**Phase 2 — hand-off.** When accuracy passes a user-chosen threshold,
-Carnelian takes over labeling and noise auto-archive (S1). Other agents switch
+**Phase 2 — hand-off.** When shadow-mode agreement reaches 95% over at least
+2 weeks and at least 200 emails per account, Carnelian takes over labeling and
+noise auto-archive (S1). Other agents switch
 to acting through Carnelian's MCP server instead of writing Gmail directly, so
 their actions are attributed and recorded.
 
@@ -277,17 +281,44 @@ Existing Gmail filters and agent-side sender rules (for example, treating
 certain job-board emails as noise) migrate into Carnelian sender rules and are
 retired.
 
-## Open questions
+## Decisions (2026-12-29)
 
-1. Which local model and runtime run on the GPU server (context size, quant)?
-2. What is the latency budget per message at sync time versus interactive relabel?
-3. Is the confidence threshold one global number, or per account and per label?
-4. Does Developer Done / Archive also remove `INBOX` in this generation?
-5. After approval, may a merge also delete the source label, or only move messages?
-6. How long are corrections retained, and may retrieval use subject and snippet?
-7. If the local model is down, does new mail sit unlabeled in Inbox, or wait in Needs review?
-8. Does the existing deterministic ranker stay as a prior, a fallback, or retire once local classify meets the accuracy bar?
-9. What poll interval should History API sync use before optional Pub/Sub watch is enabled?
-10. What accuracy threshold should the user choose before Phase 2 hand-off?
-11. How should Pub/Sub PULL be set up on the free tier (topic, subscription, watch renewal) with no public inbound endpoint?
+Brian answered the previous open questions.
+
+1. **Model.** Gemma 4 on llama.cpp, using the largest Gemma 4 size and
+   quantization that fits a 12 GB GPU with headroom for few-shot context.
+   Inference runs on the GPU server.
+2. **Latency.** Background sync may take up to about 10 s per email.
+   Interactive relabel must finish under 1 s with no model call. Corrections
+   are stored as training examples.
+3. **Confidence.** One global threshold to start, then auto-tuned per label
+   from corrections.
+4. **Developer Done / Archive.** On the user's click only, remove `INBOX` in
+   Gmail, the same as Personal.
+5. **Label merge.** After approval, a merge only moves messages. Deleting the
+   empty source label is a separate suggestion the user approves.
+6. **Corrections.** Kept indefinitely. Each correction is deletable. Retrieval
+   uses sender, subject, and snippet only, never the full body.
+7. **Model down.** New mail stays in the Inbox marked pending and is
+   backfilled when the model returns. Learned sender rules and the
+   deterministic ranker still apply.
+8. **Ranker.** The deterministic ranker stays as both the fallback and a prior
+   hint to the model.
+9. **Poll interval.** Gmail History API is polled every 60 s per account.
+10. **Phase 2 hand-off.** 95% agreement over at least 2 weeks and at least
+    200 emails per account.
+11. **Pub/Sub.** Deferred because 60 s polling is enough. A Pub/Sub PULL
+    subscription is a later optional bet.
+
+## Evals
+
+- A golden set of emails with known-correct labels is built from user
+  corrections and shadow-mode outcomes. It is stored only on the self-hosted
+  deployment and is never committed to the repo.
+- An offline eval harness, whose code lives in the repo, runs against the
+  golden set before any model, prompt, threshold, or rule change goes live.
+  It reports per-label precision and recall, overall accuracy, and the
+  Needs-review rate, and blocks the change if accuracy regresses beyond a set
+  tolerance.
+- Eval results feed the accuracy stats screen.
 
