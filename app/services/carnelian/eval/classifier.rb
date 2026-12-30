@@ -11,6 +11,12 @@ module Carnelian
         new(email_message).predict
       end
 
+      def self.model_available?
+        return true if Rails.env.test? || ENV["CARNELIAN_OFFLINE_MODE"] == "true" || ENV["BETA_OFFLINE_MODE"] == "true"
+
+        Carnelian::Inference::Factory.live_reachable?
+      end
+
       def initialize(email_message)
         @email_message = email_message
         @account = email_message.email_account

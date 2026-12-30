@@ -29,7 +29,7 @@ class TriageServiceTest < ActiveSupport::TestCase
     assert_equal "P1", record.urgency
     assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
     assert_equal "focus", record.destination
-    assert_equal "deterministic", record.model_id
+    assert_equal "gemma4-12b", record.model_id
     assert_empty record.suggested_labels_data
     assert record.rank_score >= 90
 
@@ -58,7 +58,7 @@ class TriageServiceTest < ActiveSupport::TestCase
     assert_nil record.category
     assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
     assert_equal "hold", record.destination
-    assert_empty record.applied_labels_data
+    assert_includes record.applied_labels_data, "Label_32"
     assert_equal TriageRecord::QUEUE_DONE, record.queue_state
   end
 
@@ -87,7 +87,7 @@ class TriageServiceTest < ActiveSupport::TestCase
 
     assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
     assert_equal "hold", record.destination
-    assert_equal "deterministic", record.model_id
+    assert_equal "gemma4-12b", record.model_id
     assert_empty record.applied_labels_data
   end
 
@@ -110,7 +110,7 @@ class TriageServiceTest < ActiveSupport::TestCase
 
     assert_equal TriageRecord::STATUS_AUTO_LABELED, record.status
     assert_equal "suspect", record.destination
-    assert_empty record.applied_labels_data
+    assert_includes record.applied_labels_data, "Label_31"
   end
 
   test "records sender stats on triage" do
@@ -127,13 +127,14 @@ class TriageServiceTest < ActiveSupport::TestCase
     @account.settings_data = @account.settings_data.merge("auto_quarantine_phishing" => true)
     @account.save!
     @account.client.available_labels = @account.client.get_labels - [ "Security" ]
+    @account.gmail_labels.where(name: "Security").delete_all
     msg = @account.email_messages.find_by(remote_id: "msg-phishing-sec-002")
 
     record = Carnelian::TriageService.new(msg).triage!
 
     assert_equal "suspect", record.destination
     assert_empty record.applied_labels_data
-    assert_not_includes msg.reload.remote_labels_data, "Security"
+    assert_not_includes msg.reload.remote_labels_data, "Label_31"
   end
 
   test "triage stores classification version v10 and keeps one record per message" do

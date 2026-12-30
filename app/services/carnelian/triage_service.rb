@@ -21,6 +21,7 @@ module Carnelian
     def self.needs_triage?(email_message)
       record = email_message.triage_record
       return true if record.nil?
+      return true if record.classify_pending?
       return false if record.classification_version == CLASSIFICATION_VERSION
 
       retriage_ready?(email_message.email_account)
@@ -53,15 +54,31 @@ module Carnelian
       status = needs_approval ? TriageRecord::STATUS_PENDING_APPROVAL : TriageRecord::STATUS_AUTO_LABELED
       applied_labels = []
       left_inbox = false
+      prediction = Carnelian::Eval::Classifier.predict(email_message)
+      pending = !Carnelian::Eval::Classifier.model_available?
+      band = pending ? nil : Carnelian::ConfidenceThreshold.band(prediction.confidence, account)
 
       if status == TriageRecord::STATUS_AUTO_LABELED
-        labels = router.labels_for_destination(destination, suggested: decision.suggested_labels)
         prior = record.persisted? ? record.applied_labels_data : nil
-        route_result = router.apply!(email_message, labels: labels, previously_applied: prior)
-        applied_labels = route_result[:add_labels]
+        if pending
+          labels = router.labels_for_destination(destination, suggested: decision.suggested_labels)
+          applied_labels = router.apply!(email_message, labels: labels, previously_applied: prior)[:add_labels]
+        elsif band == TriageRecord::BAND_HIGH
+          applied_labels = Carnelian::ExistingLabelApply.new(account).apply!(
+            email_message, labels: prediction.labels, previously_applied: prior
+          )[:add_labels]
+        end
       end
 
       attrs = triage_attributes(record, decision, destination, status, applied_labels, left_inbox, needs_approval)
+      attrs.merge!(
+        confidence: prediction.confidence,
+        model_id: prediction.model_id,
+        classifier_labels_data: prediction.labels,
+        confidence_band: band,
+        classified_at: pending ? nil : Time.current,
+        classify_pending: pending
+      )
       record.assign_attributes(attrs)
       begin
         record.save!
