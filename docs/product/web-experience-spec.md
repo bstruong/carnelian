@@ -109,6 +109,27 @@ Gmail inboxes.** A later mobile app wraps the same pages. Web ships first.
 4. Confirming or changing the label stores a correction and removes the item
    from Needs review.
 
+### Accuracy answer key
+
+This slice measures shadow-mode agreement before Phase 2 hand-off. It does
+not write Gmail labels.
+
+1. `bin/rails carnelian:eval:sample` draws about 100 recent emails per
+   account, stratified across categories and existing labels, runs the
+   `gemma4-12b` classifier in dry-run, and stores predictions.
+2. Brian opens **Accuracy** at `/accuracy`. Each row shows the predicted
+   label. **Confirm** accepts it. The dropdown picks a different existing
+   label on that account. Keyboard: `j`/`k` move, `c` confirms, `l` focuses
+   the picker.
+3. Each confirm or fix is stored as a deletable **correction**. Deleting a
+   correction returns that sample to the review list.
+4. Those corrections are the golden set. `carnelian:eval:run` and
+   `carnelian:eval:gate` read them from the database. No
+   `CARNELIAN_GOLDEN_SET_PATH` is required.
+5. The same page shows per-account agreement and progress toward the
+   hand-off bar: 95% agreement over at least 200 emails and 2 weeks per
+   account.
+
 ## Safety rules
 
 These are product invariants. Implementation fails closed.
@@ -336,8 +357,11 @@ Brian answered the previous open questions.
 ## Evals
 
 - A golden set of emails with known-correct labels is built from user
-  corrections and shadow-mode outcomes. It is stored only on the self-hosted
-  deployment and is never committed to the repo.
+  corrections and the accuracy answer-key review. It lives in the
+  self-hosted database and is never committed to the repo.
+  `carnelian:eval:run` and `carnelian:eval:gate` read that set without an
+  env-path setup. An optional on-host file path remains for synthetic CI
+  fixtures.
 - An offline eval harness, whose code lives in the repo, runs against the
   golden set before any model, prompt, threshold, or rule change goes live.
   It reports per-label precision and recall, overall accuracy, and the
