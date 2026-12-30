@@ -5,7 +5,14 @@ class ClassifyBackfillJob < ApplicationJob
 
   retry_on StandardError, wait: :polynomially_longer, attempts: 3
 
-  def perform(limit: 25)
+  # One in-flight drain so the 60s recurring tick, post-sync enqueue, and
+  # remainder follow-up cannot classify the same pending row twice.
+  limits_concurrency to: 1, key: "ClassifyBackfillJob", duration: 10.minutes
+
+  # Two accounts × BatchSyncAndTriageJob default limit 25.
+  DEFAULT_LIMIT = 50
+
+  def perform(limit: DEFAULT_LIMIT)
     return 0 unless Carnelian::Eval::Classifier.model_available?
 
     count = 0
@@ -14,5 +21,12 @@ class ClassifyBackfillJob < ApplicationJob
       count += 1
     end
     count
+  end
+
+  after_perform do
+    next unless Carnelian::Eval::Classifier.model_available?
+    next unless TriageRecord.classify_pending.exists?
+
+    ClassifyBackfillJob.perform_later
   end
 end

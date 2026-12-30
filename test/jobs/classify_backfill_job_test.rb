@@ -13,7 +13,7 @@ class ClassifyBackfillJobTest < ActiveJob::TestCase
     @record.update!(classify_pending: true, classified_at: nil, model_id: "deterministic", confidence_band: nil)
   end
 
-  test "backfill reclassifies pending rows when the model is available" do
+  def test_backfill_reclassifies_pending_rows_when_the_model_is_available
     ClassifyBackfillJob.perform_now
 
     @record.reload
@@ -22,7 +22,7 @@ class ClassifyBackfillJobTest < ActiveJob::TestCase
     assert_equal TriageRecord::BAND_HIGH, @record.confidence_band
   end
 
-  test "backfill leaves pending rows untouched when the model is down" do
+  def test_backfill_leaves_pending_rows_untouched_when_the_model_is_down
     original = Carnelian::Eval::Classifier.method(:model_available?)
     Carnelian::Eval::Classifier.define_singleton_method(:model_available?) { false }
 
@@ -30,5 +30,23 @@ class ClassifyBackfillJobTest < ActiveJob::TestCase
     assert @record.reload.classify_pending
   ensure
     Carnelian::Eval::Classifier.define_singleton_method(:model_available?, original)
+  end
+
+  def test_backfill_enqueues_a_follow_up_while_pending_classify_rows_remain
+    extra = @account.email_messages.find_by!(remote_id: "msg-newsletter-promo-005")
+    extra_record = Carnelian::TriageService.new(extra).triage!
+    extra_record.update!(classify_pending: true, classified_at: nil, model_id: "deterministic", confidence_band: nil)
+
+    assert_enqueued_with(job: ClassifyBackfillJob) do
+      ClassifyBackfillJob.perform_now(limit: 1)
+    end
+
+    pending = TriageRecord.classify_pending.where(id: [ @record.id, extra_record.id ])
+    assert_equal 1, pending.count
+  end
+
+  def test_default_backfill_batch_covers_one_history_poll_of_two_accounts
+    assert_equal 50, ClassifyBackfillJob::DEFAULT_LIMIT
+    assert_operator ClassifyBackfillJob::DEFAULT_LIMIT, :>=, 25 * 2
   end
 end
