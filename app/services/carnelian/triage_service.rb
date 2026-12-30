@@ -70,21 +70,23 @@ module Carnelian
         end
       end
 
-      attrs = triage_attributes(record, decision, destination, status, applied_labels, left_inbox, needs_approval)
-      attrs.merge!(
+      classifier_attrs = {
         confidence: prediction.confidence,
         model_id: prediction.model_id,
         classifier_labels_data: prediction.labels,
         confidence_band: band,
         classified_at: pending ? nil : Time.current,
         classify_pending: pending
-      )
+      }
+      attrs = triage_attributes(record, decision, destination, status, applied_labels, left_inbox, needs_approval).merge(classifier_attrs)
       record.assign_attributes(attrs)
       begin
         record.save!
       rescue ActiveRecord::RecordNotUnique
         record = email_message.reload.triage_record
-        record.assign_attributes(triage_attributes(record, decision, destination, status, applied_labels, left_inbox, needs_approval))
+        record.assign_attributes(
+          triage_attributes(record, decision, destination, status, applied_labels, left_inbox, needs_approval).merge(classifier_attrs)
+        )
         record.save!
       end
 
