@@ -28,6 +28,15 @@ class AccuracyReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[aria-label='Hand-off progress']", text: /200 reviewed/
   end
 
+  def test_lists_one_save_action_that_names_the_predicted_label
+    get accuracy_path
+
+    assert_select "input[type=submit][value=?]", "Correct ✓ (Digests)"
+    assert_select "[data-accuracy-review-target=chosen]", text: /Your answer:\s*Digests/
+    assert_select "input[type=submit][value='Save label']", count: 0
+    assert_select "button", text: "Confirm", count: 0
+  end
+
   test "confirm saves a deletable correction without writing Gmail" do
     post confirm_accuracy_path(@sample)
 

@@ -1,0 +1,41 @@
+require "application_system_test_case"
+
+class AccuracyReviewTest < ApplicationSystemTestCase
+  setup do
+    Carnelian::Gmail::Factory.reset_mock!
+    @account = EmailAccount.create!(name: "Accuracy UI", email: "accuracy_ui@example.com")
+    Carnelian::LabelInventorySync.new(@account).sync!
+    @message = EmailMessage.create!(
+      email_account: @account, remote_id: "acc-ui-1", sender: "news@example.com",
+      subject: "SYNTHETIC digest", snippet: "Weekly list", received_at: Time.current
+    )
+    @sample = AccuracySample.create!(
+      email_account: @account, email_message: @message,
+      predicted_labels_data: [ "Digests" ], confidence: 0.92,
+      model_id: "gemma4-12b", stratum: "Digests", sampled_at: Time.current
+    )
+  end
+
+  def test_changing_the_picker_updates_the_save_button_and_stores_an_override
+    visit accuracy_path
+    assert_button "Correct ✓ (Digests)"
+    select "Receipts", from: "accuracy_label_#{@sample.id}"
+    assert_text "Your answer: Receipts"
+    assert_button "Save as Receipts"
+    click_button "Save as Receipts"
+    assert_text "Saved Receipts instead of Digests."
+    assert_text "Last saved"
+    click_button "Undo"
+    assert_text "SYNTHETIC digest"
+    assert_button "Correct ✓ (Digests)"
+  end
+
+  def test_keyboard_c_saves_the_picked_label_rather_than_the_prediction
+    visit accuracy_path
+    select "Receipts", from: "accuracy_label_#{@sample.id}"
+    find("article.process-card").click
+    find("body").send_keys("c")
+    assert_text "Saved Receipts instead of Digests."
+    assert_equal "review_override", Correction.find_by!(email_message: @message).source
+  end
+end

@@ -46,9 +46,11 @@ it uses `DeterministicRanker`. Needs-review uses B2
 
 ## Accuracy review
 
-`/accuracy` lists unreviewed samples, stores confirmations as corrections,
-and shows per-account agreement plus progress toward 95% over 200 emails
-and 2 weeks. Review is dry-run: it does not write Gmail.
+`/accuracy` lists unreviewed samples. The save button follows the picker:
+keeping the prediction stores a confirmation, picking another label stores
+an override. Last saved answers can be undone. The page also shows
+per-account agreement plus progress toward 95% over 200 emails and 2 weeks.
+Review is dry-run: it does not write Gmail.
 
 `Carnelian::Eval::StatsSnapshot.latest` still reads the last harness report.
 The snapshot omits message bodies.

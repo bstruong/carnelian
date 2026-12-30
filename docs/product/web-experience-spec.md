@@ -118,11 +118,12 @@ not write Gmail labels.
    account, stratified across categories and existing labels, runs the
    `gemma4-12b` classifier in dry-run, and stores predictions.
 2. Brian opens **Accuracy** at `/accuracy`. Each row shows the predicted
-   label. **Confirm** accepts it. The dropdown picks a different existing
-   label on that account. Keyboard: `j`/`k` move, `c` confirms, `l` focuses
-   the picker.
-3. Each confirm or fix is stored as a deletable **correction**. Deleting a
-   correction returns that sample to the review list.
+   label and the current answer. The primary button saves that answer:
+   **Correct ✓** when it matches the prediction, or **Save as** the picked
+   label after a change. Keyboard: `j`/`k` move, `c` saves the current
+   answer, `l` focuses the picker.
+3. Each save is stored as a deletable **correction**. **Undo** returns that
+   sample to the review list.
 4. Those corrections are the golden set. `carnelian:eval:run` and
    `carnelian:eval:gate` read them from the database. No
    `CARNELIAN_GOLDEN_SET_PATH` is required.
