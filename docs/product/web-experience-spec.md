@@ -229,6 +229,26 @@ B1 can ship on current routing. B2 through B5 change how mail is organized and
 wait for B1's session shape. B7 waits until web daily-drive is stable. B8
 should land before Phase 2 hand-off so live labeling is gated by evals.
 
+### Safe retriage of existing mail
+
+Existing triage rows already marked classified are not picked up by pending
+backfill. A later operator slice reclassifies them without treating a rerun of
+the current triage path as safe.
+
+- Scope is one account, optional date range or limit, INBOX-only by default,
+  and processed in batches.
+- **Dry-run** stores predictions only and writes nothing to Gmail.
+- **Apply** moves labels: remove labels Carnelian previously applied for that
+  category, then add the new existing label. It never creates labels, never
+  archives, suppresses notifications, skips user-corrected records, does not
+  inflate sender stats, and keeps provenance.
+- Low-confidence mail goes to Needs review without stripping labels.
+- Per-message errors stay retryable. There is no silent ranker fallback.
+- Each run reports summary counts.
+
+Sibling slices for an answer key and a 60-second poll may edit this file later.
+This section covers retriage only.
+
 ## Sync with Gmail and transition plan
 
 Brian approved this section on 2026-12-29.
