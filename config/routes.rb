@@ -36,6 +36,8 @@ Rails.application.routes.draw do
 
   resources :email_accounts, only: [ :index, :show, :update ] do
     post :sync, on: :member
+    post :retriage_dry_run, on: :member
+    post :retriage_apply, on: :member
     post :sync_all, on: :collection
     post :backfill, on: :collection
   end

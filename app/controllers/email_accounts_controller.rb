@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class EmailAccountsController < ApplicationController
-  before_action :set_account, only: [:show, :sync, :update]
+  before_action :set_account, only: [ :show, :sync, :update, :retriage_dry_run, :retriage_apply ]
 
   def index
     @accounts = EmailAccount.order(:id)
@@ -65,6 +65,19 @@ class EmailAccountsController < ApplicationController
     )
   end
 
+  def retriage_dry_run
+    run_retriage!(apply: false)
+  end
+
+  def retriage_apply
+    unless params[:confirm].to_s == "retriage"
+      redirect_to email_account_path(@account), alert: "Apply retriage requires confirm=retriage."
+      return
+    end
+
+    run_retriage!(apply: true)
+  end
+
   def update
     if params[:taxonomy_yaml].present?
       parsed = YAML.safe_load(params[:taxonomy_yaml])
@@ -97,6 +110,16 @@ class EmailAccountsController < ApplicationController
 
   def set_account
     @account = EmailAccount.find(params[:id])
+  end
+
+  def run_retriage!(apply:)
+    summary = Carnelian::SafeRetriageService.new(@account, limit: 25).public_send(apply ? :apply! : :dry_run!)
+    mode = apply ? "Apply" : "Dry-run"
+    redirect_to email_account_path(@account), notice:
+      "#{mode} retriage scanned=#{summary.scanned} predicted=#{summary.predicted} " \
+      "skipped=#{summary.skipped} errors=#{summary.errors} applied=#{summary.applied} review=#{summary.review}."
+  rescue StandardError => e
+    redirect_to email_account_path(@account), alert: "Retriage stopped: #{e.message}"
   end
 
   def settings_params

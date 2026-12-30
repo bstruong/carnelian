@@ -135,6 +135,13 @@
         <button type="submit" class="btn btn-primary"><%= icon(:check) %><span>Save settings</span></button>
       </div>
     <% end %>
+    <div class="panel-actions">
+      <%= button_to "Dry-run retriage", retriage_dry_run_email_account_path(@account), method: :post, class: "btn btn-secondary" %>
+      <%= form_with url: retriage_apply_email_account_path(@account), method: :post, local: true do %>
+        <label><input type="checkbox" name="confirm" value="retriage"> Confirm apply retriage</label>
+        <button type="submit" class="btn btn-secondary">Apply retriage</button>
+      <% end %>
+    </div>
   </section>
 
   <section class="panel">
