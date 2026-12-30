@@ -13,6 +13,17 @@
     <%= link_to account.name, accuracy_path(account_id: account.id), class: "account-filter-chip #{'on' if @current_account&.id == account.id}" %>
   <% end %>
 </nav>
+<section aria-label="Hand-off progress">
+  <% @progress.each do |row| %>
+    <p>
+      <strong><%= row[:account] %></strong>
+      · <%= number_to_percentage(row[:agreement] * 100, precision: 0) %> agreement
+      · <%= row[:reviewed] %> / 200 reviewed
+      · <%= row[:days] %> / 14 days
+      · <%= row[:ready] ? "Hand-off bar met" : "Need 95% over 200 emails and 2 weeks" %>
+    </p>
+  <% end %>
+</section>
 <% if @samples.any? %>
   <p class="command-subtitle">Keys: j/k move, c confirm, l pick a label.</p>
   <div class="process-stack" data-controller="accuracy-review">
