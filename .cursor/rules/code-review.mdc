@@ -37,8 +37,8 @@ Sticky `<!-- carnelian-shrek-review -->` posts `Verdict: APPROVED|FLAGGED` from 
 
 ### 2. Alignment
 
-- Locked invariants from `AGENTS.md`: offline-test determinism, credential/PII safety, inference via `CARNELIAN_INFERENCE_URL` / `OPENAI_BASE_URL` (no hardcoded private LAN hosts), schema via Rails generators, deterministic routing first.
-- Inbox destination decided by `DeterministicRanker` + sender training; Watchtower/LLM only enriches summaries/risks asynchronously and must not block or change routing.
+- Locked invariants from `AGENTS.md`: offline-test determinism, credential/PII safety, inference via `CARNELIAN_INFERENCE_URL` / `OPENAI_BASE_URL` (no hardcoded private LAN hosts), schema via Rails generators, ranker fallback plus local classify.
+- `Carnelian::Eval::Classifier.predict` is the read-only classify API (`labels`, `confidence`, `model_id`). Ranker stays fallback/prior. High confidence may write existing labels only; low confidence is Needs review. Model down: pending + ranker routing. Enrichment stays async.
 - Hotwire-first; skinny models; service/job objects as write/sync API.
 
 ### 3. Correctness & Logic

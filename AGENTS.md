@@ -16,7 +16,7 @@ Self-hosted Rails 8 Gmail sync and local-LLM triage application.
    - Default LLM inference is `http://127.0.0.1:8080/v1`, overridable via `CARNELIAN_INFERENCE_URL` or `OPENAI_BASE_URL`.
    - Do not hardcode private LAN hostnames or IPs in tracked code.
 4. **Schema via Generators:** Never create `db/migrate/*.rb` with the editor as the first step. All new migrations must be created with `bin/rails generate migration` or `bin/rails g model` (or related Rails generators). After generation, only edit the stub for nulls, defaults, and indexes. Do not invent migration version timestamps by hand.
-5. **Deterministic routing first:** Inbox destination is decided by `DeterministicRanker` + sender training. Local LLMs only enrich summaries/risks asynchronously and must not block routing.
+5. **Ranker fallback and local classify:** `DeterministicRanker` + sender training stay the fallback and a prior hint. `Carnelian::Eval::Classifier.predict` returns existing-label names, confidence, and `model_id`. High confidence writes existing labels only; low confidence goes to Needs review. Model down leaves mail pending. Enrichment stays async and must not block classify. One global threshold: `CARNELIAN_CONFIDENCE_THRESHOLD`, else account `auto_label_threshold`, else `0.85`.
 
 ## Reproduce: cloud vs homelab
 
