@@ -26,6 +26,7 @@ Rails.application.routes.draw do
   get "accuracy", to: "accuracy_reviews#index", as: :accuracy
   post "accuracy/:id/confirm", to: "accuracy_reviews#confirm", as: :confirm_accuracy
   post "accuracy/:id/pick_label", to: "accuracy_reviews#pick_label", as: :pick_label_accuracy
+  delete "accuracy/corrections/:id", to: "accuracy_reviews#destroy", as: :accuracy_correction
   resources :opportunities, only: [ :index, :show ] do
     member do
       get :confirm

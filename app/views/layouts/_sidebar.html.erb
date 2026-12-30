@@ -32,6 +32,9 @@
     <%= link_to needs_review_path(filter), class: "nav-item #{'active' if controller_name == 'needs_review'}" do %>
       <%= icon(:list_checks) %><span class="nav-text">Needs review</span>
     <% end %>
+    <%= link_to accuracy_path(filter), class: "nav-item #{'active' if controller_name == 'accuracy_reviews'}" do %>
+      <%= icon(:check) %><span class="nav-text">Accuracy</span>
+    <% end %>
   </nav>
 
   <div class="sidebar-label">Filters</div>

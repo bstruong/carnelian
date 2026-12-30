@@ -54,4 +54,15 @@ class AccuracyReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to accuracy_path
     assert_nil Correction.find_by(email_message: @message)
   end
+
+  test "deleting a correction returns the sample to review" do
+    post confirm_accuracy_path(@sample)
+    correction = Correction.find_by!(email_message: @message)
+
+    delete accuracy_correction_path(correction)
+
+    assert_redirected_to accuracy_path
+    assert_nil Correction.find_by(id: correction.id)
+    assert_includes AccuracySample.pending_review, @sample.reload
+  end
 end

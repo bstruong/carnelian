@@ -14,10 +14,11 @@
   <% end %>
 </nav>
 <% if @samples.any? %>
-  <div class="process-stack">
+  <p class="command-subtitle">Keys: j/k move, c confirm, l pick a label.</p>
+  <div class="process-stack" data-controller="accuracy-review">
     <% @samples.each do |sample| %>
       <% message = sample.email_message %>
-      <article class="process-card" id="<%= dom_id(sample) %>">
+      <article class="process-card" id="<%= dom_id(sample) %>" data-accuracy-review-target="card" tabindex="0">
         <p><strong><%= sender_name(message.sender) %></strong> · <%= sample.email_account.name %></p>
         <h2><%= link_to message.subject, email_message_path(message) %></h2>
         <p><%= plain_preview(message.snippet) %></p>
@@ -26,9 +27,9 @@
             <span class="label-pill label-pill-sm">predicted: <%= lbl %></span>
           <% end %>
         </div>
-        <%= button_to "Confirm", confirm_accuracy_path(sample, account_id: params[:account_id]), method: :post, class: "btn btn-primary btn-sm" %>
+        <%= button_to "Confirm", confirm_accuracy_path(sample, account_id: params[:account_id]), method: :post, class: "btn btn-primary btn-sm", data: { accuracy_review_target: "confirm" } %>
         <%= form_with url: pick_label_accuracy_path(sample, account_id: params[:account_id]), method: :post, class: "action-form" do %>
-          <%= select_tag :label, options_from_collection_for_select(sample.email_account.gmail_labels.sort_by(&:name), :name, :name), include_blank: "Pick correct existing label" %>
+          <%= select_tag :label, options_from_collection_for_select(sample.email_account.gmail_labels.sort_by(&:name), :name, :name), include_blank: "Pick correct existing label", data: { accuracy_review_target: "label" } %>
           <%= submit_tag "Save label", class: "btn btn-ghost btn-sm" %>
         <% end %>
       </article>
@@ -39,4 +40,16 @@
     <h2>Nothing waiting</h2>
     <p>Run <code>bin/rails carnelian:eval:sample</code>, then review predictions here.</p>
   </div>
+<% end %>
+<% if @corrections.any? %>
+  <section>
+    <h2>Saved answers</h2>
+    <% @corrections.each do |correction| %>
+      <p>
+        <%= correction.email_account.name %>: <%= correction.email_message.subject %>
+        → <%= correction.to_labels_data.join(", ").presence || "(none)" %>
+        <%= button_to "Delete", accuracy_correction_path(correction, account_id: params[:account_id]), method: :delete, class: "btn btn-ghost btn-sm" %>
+      </p>
+    <% end %>
+  </section>
 <% end %>

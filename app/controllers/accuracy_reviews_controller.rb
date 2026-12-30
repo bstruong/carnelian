@@ -7,11 +7,19 @@ class AccuracyReviewsController < ApplicationController
     scope = AccuracySample.pending_review.includes(:email_message, email_account: :gmail_labels)
     scope = scope.where(email_account_id: @current_account.id) if @current_account
     @samples = scope.order(:id)
+    reviewed = Correction.includes(:email_message, :email_account).order(created_at: :desc, id: :desc)
+    reviewed = reviewed.where(email_account_id: @current_account.id) if @current_account
+    @corrections = reviewed.limit(20)
   end
 
   def confirm
     sample = review_sample
     save_answer!(sample, sample.predicted_labels_data, "review_confirm")
+    redirect_to accuracy_path(filter_params)
+  end
+
+  def destroy
+    Correction.find(params[:id]).destroy!
     redirect_to accuracy_path(filter_params)
   end
 
