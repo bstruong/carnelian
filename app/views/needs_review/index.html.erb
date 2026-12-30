@@ -33,10 +33,14 @@
           <% record.classifier_labels_data.each do |lbl| %><span class="label-pill label-pill-sm">candidate: <%= lbl %></span><% end %>
           <span class="status-chip"><%= number_to_percentage(record.confidence.to_f * 100, precision: 0) %></span>
         </div>
-        <div class="process-actions">
+        <div class="decision-grid" aria-label="Review classification">
           <%= button_to "Confirm candidate", confirm_needs_review_path(record), method: :post, class: "btn btn-primary btn-sm" %>
           <%= button_to "Leave unlabeled", leave_unlabeled_needs_review_path(record), method: :post, class: "btn btn-ghost btn-sm" %>
         </div>
+        <%= form_with url: pick_label_needs_review_path(record), method: :post, class: "action-form" do %>
+          <%= select_tag :label, options_from_collection_for_select(record.email_account.gmail_labels.sort_by(&:name), :name, :name), include_blank: "Pick other existing label" %>
+          <%= submit_tag "Apply label", class: "btn btn-ghost btn-sm" %>
+        <% end %>
       </article>
     <% end %>
   </div>

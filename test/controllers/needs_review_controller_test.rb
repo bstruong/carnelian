@@ -63,6 +63,37 @@ class NeedsReviewControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes TriageRecord.needs_review, @record
   end
 
+  test "pick other applies an existing label and drops the row from Needs review" do
+    Carnelian::Gmail::Factory.reset_mock!
+    Carnelian::LabelInventorySync.new(@account).sync!
+    @message.update!(remote_labels_data: [ "INBOX" ])
+    @account.client.add_fixture(
+      remote_id: @message.remote_id, thread_id: "t-rev-1", sender: @message.sender,
+      subject: @message.subject, snippet: @message.snippet, body_plain: "", received_at: Time.current,
+      raw_headers: {}, remote_labels: [ "INBOX" ]
+    )
+
+    post pick_label_needs_review_path(@record), params: { label: "Digests" }
+
+    assert_redirected_to needs_review_path
+    @record.reload
+    assert_equal [ "Digests" ], @record.classifier_labels_data
+    assert_includes @record.applied_labels_data, "Label_8"
+    assert_includes @message.reload.remote_labels_data, "INBOX"
+    assert_not_includes TriageRecord.needs_review, @record
+  end
+
+  test "pick other refuses a label that does not exist on the account" do
+    Carnelian::Gmail::Factory.reset_mock!
+    Carnelian::LabelInventorySync.new(@account).sync!
+
+    post pick_label_needs_review_path(@record), params: { label: "Brand New Label" }
+
+    assert_redirected_to needs_review_path
+    assert_equal TriageRecord::BAND_REVIEW, @record.reload.confidence_band
+    assert_empty @account.client.applied_labels_log
+  end
+
   test "leave unlabeled clears the review band without writing Gmail" do
     Carnelian::Gmail::Factory.reset_mock!
 
