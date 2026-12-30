@@ -3,7 +3,7 @@
   <div>
     <p class="eyebrow">Answer key</p>
     <h1 class="command-title">Accuracy review</h1>
-    <p class="command-subtitle">Confirm the prediction or pick the correct existing label. Gmail is not written.</p>
+    <p class="command-subtitle">The button saves the label shown as your answer. Gmail is not written.</p>
   </div>
   <div class="queue-progress"><strong><%= @samples.size %></strong><span>waiting</span></div>
 </header>
@@ -25,24 +25,32 @@
   <% end %>
 </section>
 <% if @samples.any? %>
-  <p class="command-subtitle">Keys: j/k move, c confirm, l pick a label.</p>
+  <p class="command-subtitle">Keys: j/k move, c saves the current answer, l picks a label. Changing the picker updates the button.</p>
   <div class="process-stack" data-controller="accuracy-review">
     <% @samples.each do |sample| %>
       <% message = sample.email_message %>
+      <% predicted = sample.predicted_labels_data %>
+      <% predicted_text = predicted.join(", ").presence || "(none)" %>
+      <% predicted_label = predicted.size == 1 ? predicted.first : "" %>
       <article class="process-card" id="<%= dom_id(sample) %>" data-accuracy-review-target="card" tabindex="0">
-        <p><strong><%= sender_name(message.sender) %></strong> · <%= sample.email_account.name %></p>
-        <h2><%= link_to message.subject, email_message_path(message) %></h2>
-        <p><%= plain_preview(message.snippet) %></p>
-        <div class="record-labels">
-          <% (sample.predicted_labels_data.presence || [ "(none)" ]).each do |lbl| %>
-            <span class="label-pill label-pill-sm">predicted: <%= lbl %></span>
+        <div>
+          <p><strong><%= sender_name(message.sender) %></strong> · <%= sample.email_account.name %></p>
+          <h2><%= link_to message.subject, email_message_path(message) %></h2>
+          <p><%= plain_preview(message.snippet) %></p>
+        </div>
+        <div>
+          <div class="record-labels">
+            <% (predicted.presence || [ "(none)" ]).each do |lbl| %>
+              <span class="label-pill label-pill-sm">predicted: <%= lbl %></span>
+            <% end %>
+          </div>
+          <p>Predicted: <strong><%= predicted_text %></strong></p>
+          <p data-accuracy-review-target="chosen">Your answer: <strong><%= predicted_text %></strong></p>
+          <%= form_with url: confirm_accuracy_path(sample, account_id: params[:account_id]), method: :post, class: "action-form" do %>
+            <%= select_tag :label, options_from_collection_for_select(sample.email_account.gmail_labels.sort_by(&:name), :name, :name, predicted_label.presence), include_blank: predicted_label.present? ? false : "Keep prediction: #{predicted_text}", id: "accuracy_label_#{sample.id}", data: { accuracy_review_target: "label", action: "change->accuracy-review#sync", predicted: predicted_text, predicted_label: predicted_label } %>
+            <%= submit_tag "Correct ✓ (#{predicted_text})", class: "btn btn-primary btn-sm", data: { accuracy_review_target: "confirm" } %>
           <% end %>
         </div>
-        <%= button_to "Confirm", confirm_accuracy_path(sample, account_id: params[:account_id]), method: :post, class: "btn btn-primary btn-sm", data: { accuracy_review_target: "confirm" } %>
-        <%= form_with url: pick_label_accuracy_path(sample, account_id: params[:account_id]), method: :post, class: "action-form" do %>
-          <%= select_tag :label, options_from_collection_for_select(sample.email_account.gmail_labels.sort_by(&:name), :name, :name), include_blank: "Pick correct existing label", data: { accuracy_review_target: "label" } %>
-          <%= submit_tag "Save label", class: "btn btn-ghost btn-sm" %>
-        <% end %>
       </article>
     <% end %>
   </div>
@@ -54,12 +62,13 @@
 <% end %>
 <% if @corrections.any? %>
   <section>
-    <h2>Saved answers</h2>
+    <h2>Last saved</h2>
     <% @corrections.each do |correction| %>
-      <p>
+      <p class="action-form">
         <%= correction.email_account.name %>: <%= correction.email_message.subject %>
         → <%= correction.to_labels_data.join(", ").presence || "(none)" %>
-        <%= button_to "Delete", accuracy_correction_path(correction, account_id: params[:account_id]), method: :delete, class: "btn btn-ghost btn-sm" %>
+        (<%= correction.source == "review_override" ? "corrected" : "confirmed" %>)
+        <%= button_to "Undo", accuracy_correction_path(correction, account_id: params[:account_id]), method: :delete, class: "btn btn-ghost btn-sm" %>
       </p>
     <% end %>
   </section>
