@@ -2,6 +2,22 @@
 
 namespace :carnelian do
   namespace :eval do
+    desc "Sample recent mail per account and store dry-run 12B predictions"
+    task :sample, [ :limit, :account ] => :environment do |_task, args|
+      limit = (args[:limit].presence || 100).to_i
+      accounts = EmailAccount.active.order(:id)
+      if args[:account].present?
+        key = args[:account].to_s
+        accounts = accounts.where(id: key).or(accounts.where(name: key))
+      end
+      abort "no matching active accounts" if accounts.none?
+
+      accounts.each do |account|
+        rows = Carnelian::Eval::AccuracySampler.call(account: account, limit: limit)
+        puts "#{account.name}: sampled=#{rows.size} limit=#{limit}"
+      end
+    end
+
     desc "Score the on-host golden set (CARNELIAN_GOLDEN_SET_PATH)"
     task run: :environment do
       report = Carnelian::Eval::Runner.call
