@@ -1,9 +1,15 @@
 <% page = local_assigns.fetch(:page, :home) %>
 <nav class="account-filter" aria-label="Account filter">
-  <%= link_to "All", (page == :process ? processing_queue_path : root_path),
-        class: "account-filter-chip #{'on' unless @current_account}" %>
+  <% all_href = page == :process ? processing_queue_path : (page == :review ? needs_review_path : root_path) %>
+  <%= link_to "All", all_href, class: "account-filter-chip #{'on' unless @current_account}" %>
   <% nav_accounts.each do |account| %>
-    <% href = page == :process ? processing_queue_path(account_id: account.id) : root_path(account_id: account.id) %>
+    <% href = if page == :process
+         processing_queue_path(account_id: account.id)
+       elsif page == :review
+         needs_review_path(account_id: account.id)
+       else
+         root_path(account_id: account.id)
+       end %>
     <%= link_to account.name, href, class: "account-filter-chip #{'on' if @current_account&.id == account.id}" %>
   <% end %>
 </nav>
