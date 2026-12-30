@@ -7,6 +7,9 @@ require "rails/all"
 Bundler.require(*Rails.groups)
 
 module Carnelian
+  # Default local model for new accounts, enrichment, lead jobs, and Analyze fallback.
+  DEFAULT_MODEL_PRESET = "gemma4-12b"
+
   class Application < Rails::Application
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 8.1

@@ -17,7 +17,7 @@ module Carnelian
       client = live_client
       return triage_record if client.nil?
 
-      model = account.settings_data["model_preset"].presence || "gemma4-4b"
+      model = account.settings_data["model_preset"].presence || Carnelian::DEFAULT_MODEL_PRESET
       result = client.chat_completion(
         model: model,
         messages: [

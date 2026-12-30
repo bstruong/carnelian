@@ -477,7 +477,7 @@ namespace :email do
       next
     end
     limit = args[:limit].present? ? args[:limit].to_i : nil
-    model = args[:model] || "gemma4-e4b"
+    model = args[:model] || Carnelian::DEFAULT_MODEL_PRESET
     query = args[:query] || "after:2026/09/30 before:2026/11/01"
 
     account = EmailAccount.find_by(id: id_or_email) || EmailAccount.find_by(email: id_or_email)
@@ -574,7 +574,7 @@ namespace :email do
       puts "Usage: bin/rails email:export_swe_recruiters[account_id_or_email]"
       next
     end
-    model = args[:model] || "gemma4-e4b"
+    model = args[:model] || Carnelian::DEFAULT_MODEL_PRESET
 
     account = EmailAccount.find_by(id: id_or_email) || EmailAccount.find_by(email: id_or_email)
     if account.nil?
@@ -725,7 +725,7 @@ namespace :email do
       puts "Usage: bin/rails email:export_high_signal_recruiters[account_id_or_email]"
       next
     end
-    model = args[:model] || "gemma4-e4b"
+    model = args[:model] || Carnelian::DEFAULT_MODEL_PRESET
 
     account = EmailAccount.find_by(id: id_or_email) || EmailAccount.find_by(email: id_or_email)
     if account.nil?
@@ -944,11 +944,11 @@ namespace :email do
     ).run!
   end
 
-  desc "Backfill tech_stack on accepted lead artifacts: bin/rails email:enrich_lead_tech_stacks[recruiter|founder|all,gemma4-4b]. Set CARNELIAN_YEARLY_MODE=sync to run inline; CARNELIAN_TECH_STACK_FORCE=1 to re-extract."
+  desc "Backfill tech_stack on accepted lead artifacts: bin/rails email:enrich_lead_tech_stacks[recruiter|founder|all,gemma4-12b]. Set CARNELIAN_YEARLY_MODE=sync to run inline; CARNELIAN_TECH_STACK_FORCE=1 to re-extract."
   task :enrich_lead_tech_stacks, [ :kind, :model ] => :environment do |_t, args|
     $stdout.sync = true
     kind = (args[:kind].presence || "all").downcase
-    model = args[:model].presence || "gemma4-4b"
+    model = args[:model].presence || Carnelian::DEFAULT_MODEL_PRESET
     force = ENV["CARNELIAN_TECH_STACK_FORCE"] == "1"
     use_llm = ENV["CARNELIAN_TECH_STACK_LLM"] != "0"
     mode = ENV.fetch("CARNELIAN_YEARLY_MODE", "job")
@@ -972,13 +972,13 @@ namespace :email do
     end
   end
 
-  desc "Year-by-year backfill + founder/recruiter exports (enqueues Solid Queue job chain by default): bin/rails email:export_leads_yearly[2023,2026,gemma4-4b]. Set CARNELIAN_YEARLY_MODE=sync to run inline."
+  desc "Year-by-year backfill + founder/recruiter exports (enqueues Solid Queue job chain by default): bin/rails email:export_leads_yearly[2023,2026,gemma4-12b]. Set CARNELIAN_YEARLY_MODE=sync to run inline."
   task :export_leads_yearly, [ :start_year, :end_year, :model ] => :environment do |_t, args|
     $stdout.sync = true
     $stderr.sync = true
     start_year = (args[:start_year].presence || 2023).to_i
     end_year = (args[:end_year].presence || Date.current.year).to_i
-    model = args[:model].presence || "gemma4-4b"
+    model = args[:model].presence || Carnelian::DEFAULT_MODEL_PRESET
     limit = (ENV["CARNELIAN_YEARLY_LIMIT"].presence || Carnelian::YearlyLeadPipeline::DEFAULT_LIMIT).to_i
     mode = ENV.fetch("CARNELIAN_YEARLY_MODE", "job")
 

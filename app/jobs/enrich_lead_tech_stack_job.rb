@@ -5,8 +5,9 @@
 class EnrichLeadTechStackJob < ApplicationJob
   queue_as :default
   queue_with_priority 50
+  retry_on Net::OpenTimeout, Net::ReadTimeout, wait: :polynomially_longer, attempts: 3
 
-  def perform(kind = "recruiter", model: "gemma4-4b", force: false, use_llm: true, next_kind: nil)
+  def perform(kind = "recruiter", model: Carnelian::DEFAULT_MODEL_PRESET, force: false, use_llm: true, next_kind: nil)
     Carnelian::LeadTechStackEnricher.new(
       kind: kind,
       model: model,

@@ -85,12 +85,12 @@ bin/rails "email:export_founder_leads[you@example.com,gemma4-27b]"
 # Year-by-year pipeline (default: Solid Queue job chain). Each year backfills
 # that calendar year, runs both exports, writes *_through_YYYY.csv snapshots,
 # then enqueues the next year until complete:
-bin/rails "email:export_leads_yearly[2023,2026,gemma4-4b]"
+bin/rails "email:export_leads_yearly[2023,2026,gemma4-12b]"
 
-# Inline (no queue): CARNELIAN_YEARLY_MODE=sync bin/rails "email:export_leads_yearly[2023,2026,gemma4-4b]"
+# Inline (no queue): CARNELIAN_YEARLY_MODE=sync bin/rails "email:export_leads_yearly[2023,2026,gemma4-12b]"
 
 # Backfill tech stack onto accepted lead artifacts (deterministic + local LLM):
-bin/rails "email:enrich_lead_tech_stacks[all,gemma4-4b]"
+bin/rails "email:enrich_lead_tech_stacks[all,gemma4-12b]"
 # Inline / force re-extract: CARNELIAN_YEARLY_MODE=sync CARNELIAN_TECH_STACK_FORCE=1 bin/rails "email:enrich_lead_tech_stacks[recruiter]"
 ```
 

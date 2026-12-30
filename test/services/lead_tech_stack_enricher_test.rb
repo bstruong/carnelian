@@ -61,4 +61,10 @@ class LeadTechStackEnricherTest < ActiveSupport::TestCase
     assert_includes row["tech_stack"], "React"
     assert File.exist?(File.join(@dir, "recruiter_leads.csv"))
   end
+
+  test "defaults omitted model to the shared 12b preset" do
+    enricher = Carnelian::LeadTechStackEnricher.new(kind: :recruiter, artifact_dir: @dir)
+    assert_equal Carnelian::DEFAULT_MODEL_PRESET, enricher.model
+    assert_equal "gemma4-12b", enricher.model
+  end
 end

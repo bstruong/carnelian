@@ -41,4 +41,20 @@ class TechStackExtractorTest < ActiveSupport::TestCase
     merged = Carnelian::TechStackExtractor.merge_signals("Fullstack", "Rails, unknown", "TypeScript", "AI")
     assert_equal "Rails, TypeScript", merged
   end
+
+  test "falls back to the shared 12b preset when account model_preset is blank" do
+    @account.update!(settings: @account.settings_data.merge("model_preset" => "").to_json)
+    msg = EmailMessage.create!(
+      email_account: @account,
+      remote_id: "tsx-blank-preset",
+      sender: "Jordan <jordan@agency.example>",
+      subject: "Role",
+      body_plain: "Rails role",
+      received_at: Time.current
+    )
+
+    extractor = Carnelian::TechStackExtractor.new(msg)
+    assert_equal Carnelian::DEFAULT_MODEL_PRESET, extractor.model
+    assert_equal "gemma4-12b", extractor.model
+  end
 end

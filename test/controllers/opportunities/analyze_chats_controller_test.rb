@@ -27,7 +27,7 @@ class Opportunities::AnalyzeChatsControllerTest < ActionDispatch::IntegrationTes
     assert_select ".analyze-chat-rail__context", text: /Analyzing: Clera/
     assert_select "#analyze-chat-transcript .analyze-chat-bubble", minimum: 1
     assert_select "form.analyze-chat-composer"
-    assert_select ".analyze-chat-engine", text: /gemma4-4b/
+    assert_select ".analyze-chat-engine", text: /gemma4-12b/
   end
 
   test "create appends turbo stream bubbles via mock inference" do
@@ -40,7 +40,7 @@ class Opportunities::AnalyzeChatsControllerTest < ActionDispatch::IntegrationTes
     assert_match(/analyze-chat-transcript/, response.body)
     assert_match(/personalized|inbound/i, response.body)
     assert_match(/Is this real recruiter outreach/, response.body)
-    assert_match(/gemma4-4b/, response.body)
+    assert_match(/gemma4-12b/, response.body)
   end
 
   test "create persists turns in SQLite keyed by account+thread" do
@@ -121,6 +121,16 @@ class Opportunities::AnalyzeChatsControllerTest < ActionDispatch::IntegrationTes
 
     assert_response :success
     assert_select ".analyze-chat-engine", text: /gemma4-27b/
+  end
+
+  test "analyze falls back to the shared 12b preset when account model_preset is blank" do
+    @account.update!(settings: @account.settings_data.merge("model_preset" => "").to_json)
+
+    get opportunity_path(@outreach.id)
+
+    assert_response :success
+    assert_select ".analyze-chat-engine", text: /gemma4-12b/
+    assert_equal Carnelian::DEFAULT_MODEL_PRESET, Carnelian::OpportunityAnalyzeChat::DEFAULT_MODEL
   end
 
   test "create with blank message returns in-rail error" do
