@@ -477,7 +477,7 @@ namespace :email do
       next
     end
     limit = args[:limit].present? ? args[:limit].to_i : nil
-    model = args[:model] || "gemma4-e4b"
+    model = args[:model] || Carnelian::DEFAULT_MODEL_PRESET
     query = args[:query] || "after:2026/09/30 before:2026/11/01"
 
     account = EmailAccount.find_by(id: id_or_email) || EmailAccount.find_by(email: id_or_email)
@@ -574,7 +574,7 @@ namespace :email do
       puts "Usage: bin/rails email:export_swe_recruiters[account_id_or_email]"
       next
     end
-    model = args[:model] || "gemma4-e4b"
+    model = args[:model] || Carnelian::DEFAULT_MODEL_PRESET
 
     account = EmailAccount.find_by(id: id_or_email) || EmailAccount.find_by(email: id_or_email)
     if account.nil?
@@ -725,7 +725,7 @@ namespace :email do
       puts "Usage: bin/rails email:export_high_signal_recruiters[account_id_or_email]"
       next
     end
-    model = args[:model] || "gemma4-e4b"
+    model = args[:model] || Carnelian::DEFAULT_MODEL_PRESET
 
     account = EmailAccount.find_by(id: id_or_email) || EmailAccount.find_by(email: id_or_email)
     if account.nil?
