@@ -16,25 +16,28 @@ class AccuracyReviewsController < ApplicationController
 
   def confirm
     sample = review_sample
-    save_answer!(sample, sample.predicted_labels_data, "review_confirm")
-    redirect_to accuracy_path(filter_params)
+    chosen = params[:label].to_s
+    predicted = sample.predicted_labels_data
+    if chosen.present?
+      return refuse_unknown_label unless existing_label?(sample, chosen)
+      return save_override!(sample, chosen) unless same_labels?(predicted, [ chosen ])
+    end
+
+    save_answer!(sample, predicted, "review_confirm")
+    redirect_to accuracy_path(filter_params), notice: "Saved #{label_text(predicted)} as correct."
   end
 
   def destroy
     Correction.find(params[:id]).destroy!
-    redirect_to accuracy_path(filter_params)
+    redirect_to accuracy_path(filter_params), notice: "Answer removed. That email is back in the review list."
   end
 
   def pick_label
     sample = review_sample
     chosen = params[:label].to_s
-    unless sample.email_account.gmail_labels.exists?(name: chosen)
-      redirect_to accuracy_path(filter_params)
-      return
-    end
+    return refuse_unknown_label unless existing_label?(sample, chosen)
 
-    save_answer!(sample, [ chosen ], "review_override")
-    redirect_to accuracy_path(filter_params)
+    save_override!(sample, chosen)
   end
 
   private
@@ -48,6 +51,28 @@ class AccuracyReviewsController < ApplicationController
       email_account: sample.email_account, email_message: sample.email_message,
       from_labels_data: sample.predicted_labels_data, to_labels_data: labels, source: source
     )
+  end
+
+  def save_override!(sample, chosen)
+    save_answer!(sample, [ chosen ], "review_override")
+    predicted = sample.predicted_labels_data
+    redirect_to accuracy_path(filter_params), notice: "Saved #{chosen} instead of #{label_text(predicted)}."
+  end
+
+  def existing_label?(sample, name)
+    sample.email_account.gmail_labels.exists?(name: name)
+  end
+
+  def refuse_unknown_label
+    redirect_to accuracy_path(filter_params), alert: "Pick an existing label on this account."
+  end
+
+  def same_labels?(left, right)
+    left.map(&:to_s).uniq.sort == right.map(&:to_s).uniq.sort
+  end
+
+  def label_text(labels)
+    labels.join(", ").presence || "(none)"
   end
 
   def filter_params

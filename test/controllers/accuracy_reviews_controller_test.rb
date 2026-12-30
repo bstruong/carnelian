@@ -66,4 +66,31 @@ class AccuracyReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_nil Correction.find_by(id: correction.id)
     assert_includes AccuracySample.pending_review, @sample.reload
   end
+
+  def test_confirm_with_a_different_existing_label_saves_an_override
+    post confirm_accuracy_path(@sample), params: { label: "Receipts" }
+
+    assert_redirected_to accuracy_path
+    correction = Correction.find_by!(email_message: @message)
+    assert_equal "review_override", correction.source
+    assert_equal [ "Receipts" ], correction.to_labels_data
+    assert_equal "Saved Receipts instead of Digests.", flash[:notice]
+  end
+
+  def test_confirm_with_the_predicted_label_saves_a_confirmation
+    post confirm_accuracy_path(@sample), params: { label: "Digests" }
+
+    correction = Correction.find_by!(email_message: @message)
+    assert_equal "review_confirm", correction.source
+    assert_equal [ "Digests" ], correction.to_labels_data
+    assert_equal "Saved Digests as correct.", flash[:notice]
+  end
+
+  def test_confirm_refuses_a_label_that_is_not_an_existing_account_label
+    post confirm_accuracy_path(@sample), params: { label: "Brand New Label" }
+
+    assert_redirected_to accuracy_path
+    assert_nil Correction.find_by(email_message: @message)
+    assert_equal "Pick an existing label on this account.", flash[:alert]
+  end
 end
