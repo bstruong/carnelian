@@ -39,6 +39,7 @@ class SyncAndTriageAccountJob < ApplicationJob
       triaged += 1
     end
 
+    ClassifyBackfillJob.perform_later
     account.mark_sync_succeeded!
     Carnelian::Notifications::NtfyService.clear_sync_failure_alert!(account)
     Carnelian::Monitoring::UptimeKumaHeartbeat.ping_sync!

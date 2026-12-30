@@ -14,6 +14,10 @@ development: &default_recurring
     class: BatchSyncAndTriageJob
     schedule: every 15 minutes
 
+  classify_backfill:
+    class: ClassifyBackfillJob
+    schedule: every 5 minutes
+
   daily_email_digest:
     class: GenerateDigestsJob
     schedule: at 7am every day
