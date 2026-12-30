@@ -54,5 +54,4 @@ class AccuracyReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to accuracy_path
     assert_nil Correction.find_by(email_message: @message)
   end
-
 end
