@@ -66,7 +66,7 @@ class EmailAccount < ApplicationRecord
     "llm_enrichment_enabled" => true,
     "linkedin_dms_only" => false,
     "file_job_applications" => false,
-    "model_preset" => "gemma4-4b",
+    "model_preset" => Carnelian::DEFAULT_MODEL_PRESET,
     "deep_audit_model_preset" => "gemma4-27b"
   }.freeze
 

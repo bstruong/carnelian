@@ -12,7 +12,7 @@ module Carnelian
 
     attr_reader :year, :model, :accounts, :limit, :pause_seconds, :artifact_dir
 
-    def initialize(year:, model: "gemma4-4b", accounts: nil, limit: DEFAULT_LIMIT, pause_seconds: nil, artifact_dir: nil)
+    def initialize(year:, model: Carnelian::DEFAULT_MODEL_PRESET, accounts: nil, limit: DEFAULT_LIMIT, pause_seconds: nil, artifact_dir: nil)
       @year = year.to_i
       @model = model
       @accounts = accounts || EmailAccount.active.order(:id).to_a

@@ -49,7 +49,7 @@ module Carnelian
     def initialize(email_message, model: nil, client: nil, use_llm: true)
       @email_message = email_message
       @account = email_message.email_account
-      @model = model.presence || @account.settings_data["model_preset"].presence || "gemma4-4b"
+      @model = model.presence || @account.settings_data["model_preset"].presence || Carnelian::DEFAULT_MODEL_PRESET
       @client = client || FounderLeadExtractor.default_client
       @use_llm = use_llm
     end

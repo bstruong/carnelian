@@ -7,7 +7,7 @@ class YearlyLeadPipelineJob < ApplicationJob
   # Ahead of EnrichTriageJob backlog so year slices are not starved.
   queue_with_priority 100
 
-  def perform(year, end_year: Date.current.year, model: "gemma4-4b", limit: Carnelian::YearlyLeadPipeline::DEFAULT_LIMIT, artifact_dir: nil)
+  def perform(year, end_year: Date.current.year, model: Carnelian::DEFAULT_MODEL_PRESET, limit: Carnelian::YearlyLeadPipeline::DEFAULT_LIMIT, artifact_dir: nil)
     year = year.to_i
     end_year = end_year.to_i
 

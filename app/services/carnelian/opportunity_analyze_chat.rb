@@ -8,7 +8,7 @@ module Carnelian
     SNIPPET_LIMIT = 400
     THREAD_BODY_LIMIT = 2_000
     HISTORY_LIMIT = 12
-    DEFAULT_MODEL = "gemma4-4b"
+    DEFAULT_MODEL = Carnelian::DEFAULT_MODEL_PRESET
     TIMEOUT = 90
 
     Result = Struct.new(:user_message, :assistant_message, :error, :offline, keyword_init: true)

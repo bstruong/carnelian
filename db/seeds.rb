@@ -27,7 +27,7 @@ account = EmailAccount.find_or_create_by!(email: primary_email) do |acc|
     "digest_enabled" => true,
     "digest_hour" => 7,
     "llm_enrichment_enabled" => true,
-    "model_preset" => "gemma4-4b",
+    "model_preset" => Carnelian::DEFAULT_MODEL_PRESET,
     "deep_audit_model_preset" => "gemma4-27b",
     "ntfy_url" => ENV.fetch("NTFY_URL", "")
   }

@@ -12,7 +12,7 @@ module Carnelian
 
     attr_reader :kind, :model, :artifact_dir, :force, :use_llm
 
-    def initialize(kind:, model: "gemma4-4b", artifact_dir: nil, force: false, use_llm: true)
+    def initialize(kind:, model: Carnelian::DEFAULT_MODEL_PRESET, artifact_dir: nil, force: false, use_llm: true)
       @kind = kind.to_sym
       raise ArgumentError, "unknown kind #{kind}" unless LeadExport::KINDS.key?(@kind)
 

@@ -20,6 +20,9 @@ class EmailAccountTest < ActiveSupport::TestCase
   test "provides default taxonomy and settings" do
     acc = EmailAccount.create!(name: "Test Account", email: "test@example.com")
     assert_equal 0.85, acc.settings_data["auto_label_threshold"]
+    assert_equal Carnelian::DEFAULT_MODEL_PRESET, acc.settings_data["model_preset"]
+    assert_equal "gemma4-12b", acc.settings_data["model_preset"]
+    assert_equal "gemma4-27b", acc.settings_data["deep_audit_model_preset"]
     assert_includes acc.allowed_labels, "Focus"
     assert_includes acc.allowed_labels, "Hold"
     assert_includes acc.allowed_labels, "Briefing"
