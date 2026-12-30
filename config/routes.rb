@@ -23,6 +23,9 @@ Rails.application.routes.draw do
   post "review/:id/confirm", to: "needs_review#confirm", as: :confirm_needs_review
   post "review/:id/leave_unlabeled", to: "needs_review#leave_unlabeled", as: :leave_unlabeled_needs_review
   post "review/:id/pick_label", to: "needs_review#pick_label", as: :pick_label_needs_review
+  get "accuracy", to: "accuracy_reviews#index", as: :accuracy
+  post "accuracy/:id/confirm", to: "accuracy_reviews#confirm", as: :confirm_accuracy
+  post "accuracy/:id/pick_label", to: "accuracy_reviews#pick_label", as: :pick_label_accuracy
   resources :opportunities, only: [ :index, :show ] do
     member do
       get :confirm

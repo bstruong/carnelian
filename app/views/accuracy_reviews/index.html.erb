@@ -1,0 +1,42 @@
+<% content_for :title, "Accuracy review · Carnelian" %>
+<header class="command-header">
+  <div>
+    <p class="eyebrow">Answer key</p>
+    <h1 class="command-title">Accuracy review</h1>
+    <p class="command-subtitle">Confirm the prediction or pick the correct existing label. Gmail is not written.</p>
+  </div>
+  <div class="queue-progress"><strong><%= @samples.size %></strong><span>waiting</span></div>
+</header>
+<nav class="account-filter" aria-label="Account filter">
+  <%= link_to "All", accuracy_path, class: "account-filter-chip #{'on' unless @current_account}" %>
+  <% nav_accounts.each do |account| %>
+    <%= link_to account.name, accuracy_path(account_id: account.id), class: "account-filter-chip #{'on' if @current_account&.id == account.id}" %>
+  <% end %>
+</nav>
+<% if @samples.any? %>
+  <div class="process-stack">
+    <% @samples.each do |sample| %>
+      <% message = sample.email_message %>
+      <article class="process-card" id="<%= dom_id(sample) %>">
+        <p><strong><%= sender_name(message.sender) %></strong> · <%= sample.email_account.name %></p>
+        <h2><%= link_to message.subject, email_message_path(message) %></h2>
+        <p><%= plain_preview(message.snippet) %></p>
+        <div class="record-labels">
+          <% (sample.predicted_labels_data.presence || [ "(none)" ]).each do |lbl| %>
+            <span class="label-pill label-pill-sm">predicted: <%= lbl %></span>
+          <% end %>
+        </div>
+        <%= button_to "Confirm", confirm_accuracy_path(sample, account_id: params[:account_id]), method: :post, class: "btn btn-primary btn-sm" %>
+        <%= form_with url: pick_label_accuracy_path(sample, account_id: params[:account_id]), method: :post, class: "action-form" do %>
+          <%= select_tag :label, options_from_collection_for_select(sample.email_account.gmail_labels.sort_by(&:name), :name, :name), include_blank: "Pick correct existing label" %>
+          <%= submit_tag "Save label", class: "btn btn-ghost btn-sm" %>
+        <% end %>
+      </article>
+    <% end %>
+  </div>
+<% else %>
+  <div class="empty-panel">
+    <h2>Nothing waiting</h2>
+    <p>Run <code>bin/rails carnelian:eval:sample</code>, then review predictions here.</p>
+  </div>
+<% end %>
