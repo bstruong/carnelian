@@ -10,6 +10,8 @@ class AccuracyReviewsController < ApplicationController
     reviewed = Correction.includes(:email_message, :email_account).order(created_at: :desc, id: :desc)
     reviewed = reviewed.where(email_account_id: @current_account.id) if @current_account
     @corrections = reviewed.limit(20)
+    shown = @current_account ? [ @current_account ] : @accounts
+    @progress = Carnelian::Eval::AccuracyProgress.for_accounts(shown)
   end
 
   def confirm
