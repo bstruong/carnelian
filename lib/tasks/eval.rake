@@ -18,7 +18,7 @@ namespace :carnelian do
       end
     end
 
-    desc "Score the on-host golden set (CARNELIAN_GOLDEN_SET_PATH)"
+    desc "Score the golden set from DB corrections, or CARNELIAN_GOLDEN_SET_PATH"
     task run: :environment do
       report = Carnelian::Eval::Runner.call
       puts "n=#{report[:n]} accuracy=#{report[:accuracy].round(4)} " \

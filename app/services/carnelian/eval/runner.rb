@@ -31,6 +31,11 @@ module Carnelian
       private_class_method :score_example
 
       def self.build_message(account, example)
+        if example["email_message_id"].present?
+          found = account.email_messages.find_by(id: example["email_message_id"])
+          return found if found
+        end
+
         EmailMessage.new(
           email_account: account,
           remote_id: "eval-#{example["id"]}",

@@ -22,6 +22,21 @@ class EvalRunnerTest < ActiveSupport::TestCase
     end
   end
 
+  test "scores database corrections without a golden-set path" do
+    message = EmailMessage.create!(
+      email_account: @account, remote_id: "eval-db-1", sender: "billing@example.com",
+      subject: "Invoice receipt", snippet: "Your payment receipt", received_at: Time.current
+    )
+    Correction.create!(
+      email_account: @account, email_message: message,
+      from_labels_data: [ "Receipts" ], to_labels_data: [ "Receipts" ], source: "review_confirm"
+    )
+
+    report = Carnelian::Eval::Runner.call(path: nil, threshold: 0.85)
+    assert_equal 1, report[:n]
+    assert_equal 1, @account.email_messages.count
+  end
+
   test "fails loud when the golden-set account is missing" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "golden.jsonl")

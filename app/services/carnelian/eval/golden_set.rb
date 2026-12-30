@@ -9,7 +9,7 @@ module Carnelian
       REQUIRED = %w[id account from subject labels].freeze
 
       def self.load(path = ENV["CARNELIAN_GOLDEN_SET_PATH"])
-        raise Error, "CARNELIAN_GOLDEN_SET_PATH is not set" if path.to_s.strip.empty?
+        return load_database if path.to_s.strip.empty?
 
         file = Pathname(path).expand_path
         raise Error, "golden set path is missing" unless file.file?
@@ -20,6 +20,29 @@ module Carnelian
 
         rows.each_with_index.map { |row, index| validate!(row, index) }
       end
+
+      def self.load_database
+        latest_ids = Correction.group(:email_message_id).maximum(:id).values
+        rows = Correction.where(id: latest_ids).includes(:email_account, :email_message).order(:id).map { |correction| row_for(correction) }
+        raise Error, "golden set is empty" if rows.empty?
+
+        rows.each_with_index.map { |row, index| validate!(row, index) }
+      end
+      private_class_method :load_database
+
+      def self.row_for(correction)
+        message = correction.email_message
+        {
+          "id" => "correction-#{correction.id}",
+          "account" => correction.email_account.name,
+          "from" => message.sender.to_s,
+          "subject" => message.subject.to_s,
+          "labels" => correction.to_labels_data,
+          "snippet" => message.snippet.to_s,
+          "email_message_id" => message.id
+        }
+      end
+      private_class_method :row_for
 
       def self.parse(file)
         text = file.read

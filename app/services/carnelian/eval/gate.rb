@@ -51,9 +51,10 @@ module Carnelian
       private_class_method :read_baseline
 
       def self.require_path(path, name)
-        raise Error, "#{name} is not set" if path.to_s.strip.empty?
+        return path unless path.to_s.strip.empty?
 
-        path
+        file = name == "CARNELIAN_EVAL_REPORT_PATH" ? "latest-report.json" : "baseline.json"
+        Rails.root.join("tmp/carnelian-eval", file).to_s
       end
       private_class_method :require_path
 
