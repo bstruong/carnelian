@@ -42,4 +42,35 @@ class NeedsReviewControllerTest < ActionDispatch::IntegrationTest
     assert_select "h2", text: "SYNTHETIC potluck"
     assert_select "h2", text: "Other mail", count: 0
   end
+
+  test "confirm applies the candidate existing label and drops the row from Needs review" do
+    Carnelian::Gmail::Factory.reset_mock!
+    Carnelian::LabelInventorySync.new(@account).sync!
+    @message.update!(remote_labels_data: [ "INBOX" ])
+    @account.client.add_fixture(
+      remote_id: @message.remote_id, thread_id: "t-rev-1", sender: @message.sender,
+      subject: @message.subject, snippet: @message.snippet, body_plain: "", received_at: Time.current,
+      raw_headers: {}, remote_labels: [ "INBOX" ]
+    )
+
+    post confirm_needs_review_path(@record)
+
+    assert_redirected_to needs_review_path
+    @record.reload
+    assert_equal TriageRecord::BAND_HIGH, @record.confidence_band
+    assert_includes @record.applied_labels_data, "Label_29"
+    assert_includes @message.reload.remote_labels_data, "INBOX"
+    assert_not_includes TriageRecord.needs_review, @record
+  end
+
+  test "leave unlabeled clears the review band without writing Gmail" do
+    Carnelian::Gmail::Factory.reset_mock!
+
+    post leave_unlabeled_needs_review_path(@record)
+
+    assert_redirected_to needs_review_path
+    assert_nil @record.reload.confidence_band
+    assert_empty @account.client.applied_labels_log
+    assert_not_includes TriageRecord.needs_review, @record
+  end
 end

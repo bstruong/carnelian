@@ -20,6 +20,8 @@ Rails.application.routes.draw do
   get "today", to: "digests#index", as: :today
   get "process", to: "processing_queue#index", as: :processing_queue
   get "review", to: "needs_review#index", as: :needs_review
+  post "review/:id/confirm", to: "needs_review#confirm", as: :confirm_needs_review
+  post "review/:id/leave_unlabeled", to: "needs_review#leave_unlabeled", as: :leave_unlabeled_needs_review
   resources :opportunities, only: [ :index, :show ] do
     member do
       get :confirm
