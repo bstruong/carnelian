@@ -3,31 +3,32 @@
 Harness code lives in this repo. The golden set of emails with known-correct
 labels lives only on the self-hosted deployment and is never committed.
 
-## On-host mount
+## Golden set
 
-Mount a private directory from `<lab-data-root>` into the app container:
+The default golden set is the latest correction per message in the app
+database. Build it with `carnelian:eval:sample` and `/accuracy`. Do not
+commit mailbox rows.
 
-- Host: `<lab-data-root>/carnelian-eval`
-- Container: `/eval`
-
-Set:
+An optional file path still works for synthetic fixtures:
 
 | Variable | Placeholder value |
 |----------|-------------------|
-| `CARNELIAN_GOLDEN_SET_PATH` | `/eval/golden.jsonl` |
-| `CARNELIAN_EVAL_REPORT_PATH` | `/eval/latest-report.json` |
-| `CARNELIAN_EVAL_BASELINE_PATH` | `/eval/baseline.json` |
+| `CARNELIAN_GOLDEN_SET_PATH` | unset (database) or a private jsonl path |
+| `CARNELIAN_EVAL_REPORT_PATH` | optional; default `tmp/carnelian-eval/latest-report.json` |
+| `CARNELIAN_EVAL_BASELINE_PATH` | optional; default `tmp/carnelian-eval/baseline.json` |
 | `CARNELIAN_CONFIDENCE_THRESHOLD` | optional; default `0.85` (`auto_label_threshold`) |
 | `CARNELIAN_EVAL_TOLERANCE` | optional; default `0.01` |
 
-Each golden-set row is JSON with `id`, `account` (`Developer` or `Personal`),
+A file row is JSON with `id`, `account` (`Developer` or `Personal`),
 `from`, `subject`, `labels` (known-correct Gmail label names), and optional
-`snippet`, `body`, `headers`, `remote_labels`. Do not copy those files into git.
+`snippet`, `body`, `headers`, `remote_labels`.
 
 ## Run
 
 ```bash
-bin/rails carnelian:eval:run
+bin/rails carnelian:eval:sample              # ~100 recent emails per account, dry-run 12B
+bin/rails "carnelian:eval:sample[100,Personal]"
+bin/rails carnelian:eval:run                 # scores DB corrections by default
 CARNELIAN_EVAL_ACCEPT_BASELINE=true bin/rails carnelian:eval:gate   # first baseline only
 bin/rails carnelian:eval:gate   # before any model, prompt, threshold, or rule change goes live
 ```
@@ -43,8 +44,11 @@ it uses `DeterministicRanker`. Needs-review uses B2
 `Carnelian::ConfidenceThreshold` when present, otherwise the account default
 `auto_label_threshold`. No Gmail writes.
 
-## Accuracy stats screen
+## Accuracy review
 
-B3 owns the stats UI. Until that screen exists, read
-`Carnelian::Eval::StatsSnapshot.latest` for the last report (`accuracy`,
-`needs_review_rate`, `per_label`). The snapshot omits message bodies.
+`/accuracy` lists unreviewed samples, stores confirmations as corrections,
+and shows per-account agreement plus progress toward 95% over 200 emails
+and 2 weeks. Review is dry-run: it does not write Gmail.
+
+`Carnelian::Eval::StatsSnapshot.latest` still reads the last harness report.
+The snapshot omits message bodies.
