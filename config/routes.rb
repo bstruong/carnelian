@@ -19,6 +19,7 @@ Rails.application.routes.draw do
   root "dashboard#index"
   get "today", to: "digests#index", as: :today
   get "process", to: "processing_queue#index", as: :processing_queue
+  get "review", to: "needs_review#index", as: :needs_review
   resources :opportunities, only: [ :index, :show ] do
     member do
       get :confirm

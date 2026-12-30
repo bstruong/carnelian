@@ -29,6 +29,9 @@
       <%= icon(:tray) %><span class="nav-text">Process</span>
       <% if nav_process_count.positive? %><span class="nav-badge"><%= nav_process_count %></span><% end %>
     <% end %>
+    <%= link_to needs_review_path(filter), class: "nav-item #{'active' if controller_name == 'needs_review'}" do %>
+      <%= icon(:list_checks) %><span class="nav-text">Needs review</span>
+    <% end %>
   </nav>
 
   <div class="sidebar-label">Filters</div>

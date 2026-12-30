@@ -1,0 +1,44 @@
+<% content_for :title, "Needs review · Carnelian" %>
+<% view_all = @current_account.nil? %>
+
+<header class="command-header">
+  <div>
+    <p class="eyebrow">Confidence gate</p>
+    <h1 class="command-title">Needs review</h1>
+    <p class="command-subtitle">Low-confidence mail. Carnelian does not guess a label when unsure.</p>
+  </div>
+  <div class="queue-progress">
+    <strong><%= @records.size %></strong>
+    <span>waiting</span>
+  </div>
+</header>
+
+<%= render "layouts/account_filter", page: :review %>
+
+<% if @records.any? %>
+  <div class="process-stack">
+    <% @records.each do |record| %>
+      <% message = record.email_message %>
+      <article class="process-card" id="<%= dom_id(record) %>">
+        <div class="process-sender">
+          <%= sender_avatar(message.sender) %>
+          <div>
+            <strong><%= sender_name(message.sender) %></strong>
+            <span><%= message.sender %> · <%= short_time_ago(message.received_at) %><% if view_all %> · <span class="account-chip"><%= record.email_account.name %></span><% end %></span>
+          </div>
+        </div>
+        <h2><%= link_to message.subject, email_message_path(message) %></h2>
+        <p><%= plain_preview(message.snippet) %></p>
+        <div class="record-labels">
+          <% record.classifier_labels_data.each do |lbl| %><span class="label-pill label-pill-sm">candidate: <%= lbl %></span><% end %>
+          <span class="status-chip"><%= number_to_percentage(record.confidence.to_f * 100, precision: 0) %></span>
+        </div>
+      </article>
+    <% end %>
+  </div>
+<% else %>
+  <div class="empty-panel">
+    <h2>Nothing waiting</h2>
+    <p>Every classified message cleared the confidence threshold.</p>
+  </div>
+<% end %>
