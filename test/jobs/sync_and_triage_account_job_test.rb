@@ -56,7 +56,7 @@ class SyncAndTriageAccountJobTest < ActiveJob::TestCase
     assert_equal 1, Carnelian::Monitoring::UptimeKumaHeartbeat.sent_pings.size
   end
 
-  test "account sync enqueues classify backfill after History sync" do
+  def test_account_sync_enqueues_classify_backfill_after_history_sync
     assert_enqueued_with(job: ClassifyBackfillJob) do
       SyncAndTriageAccountJob.perform_now(@account.id, limit: 10)
     end

@@ -4,7 +4,7 @@ require "test_helper"
 require "fugit"
 
 class RecurringScheduleTest < ActiveSupport::TestCase
-  test "history sync and classify backfill recur every 60 seconds" do
+  def test_history_sync_and_classify_backfill_recur_every_60_seconds
     config = YAML.safe_load_file(Rails.root.join("config/recurring.yml"), aliases: true)
 
     %w[development production].each do |env|
