@@ -30,6 +30,10 @@ module Carnelian
 
         return analyze_chat_mock_response(str) unless json_mode
 
+        if str.include?("ranker prior labels:")
+          return classify_mock_response(str)
+        end
+
         if str.include?("is_founder_or_operator_lead") || str.include?("founder/operator outreach")
           return founder_lead_mock_response(str)
         end
@@ -170,6 +174,23 @@ module Carnelian
             "action_items" => []
           }
         end
+      end
+
+      def classify_mock_response(str)
+        labels =
+          if str.match?(/interview|greenhouse/)
+            [ "Applications" ]
+          elsif str.match?(/invoice|receipt/)
+            [ "Receipts" ]
+          elsif str.match?(/digest|newsletter|job alert/)
+            [ "Digests" ]
+          elsif str.match?(/phish|micros0ft/)
+            [ "Security" ]
+          else
+            []
+          end
+        confidence = labels.empty? ? 0.55 : 0.92
+        { "labels" => labels, "confidence" => confidence }
       end
 
       def analyze_chat_mock_response(str)
