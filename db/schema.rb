@@ -10,7 +10,21 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_30_023323) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_023340) do
+  create_table "accuracy_samples", force: :cascade do |t|
+    t.integer "email_account_id", null: false
+    t.integer "email_message_id", null: false
+    t.text "predicted_labels", default: "[]", null: false
+    t.float "confidence"
+    t.string "model_id"
+    t.string "stratum", default: "unlabeled", null: false
+    t.datetime "sampled_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["email_account_id"], name: "index_accuracy_samples_on_email_account_id"
+    t.index ["email_message_id"], name: "index_accuracy_samples_on_email_message_id", unique: true
+  end
+
   create_table "analyze_chats", force: :cascade do |t|
     t.integer "email_account_id", null: false
     t.string "thread_id", null: false
@@ -209,6 +223,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_023323) do
     t.index ["urgency"], name: "index_triage_records_on_urgency"
   end
 
+  add_foreign_key "accuracy_samples", "email_accounts"
+  add_foreign_key "accuracy_samples", "email_messages"
   add_foreign_key "analyze_chats", "email_accounts"
   add_foreign_key "analyze_messages", "analyze_chats"
   add_foreign_key "category_label_mappings", "email_accounts"
