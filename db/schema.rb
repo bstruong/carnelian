@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_235814) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_023323) do
   create_table "analyze_chats", force: :cascade do |t|
     t.integer "email_account_id", null: false
     t.string "thread_id", null: false
@@ -40,6 +40,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_235814) do
     t.datetime "updated_at", null: false
     t.index ["email_account_id", "internal_category"], name: "idx_on_email_account_id_internal_category_1fe1f9c491", unique: true
     t.index ["email_account_id"], name: "index_category_label_mappings_on_email_account_id"
+  end
+
+  create_table "corrections", force: :cascade do |t|
+    t.integer "email_account_id", null: false
+    t.integer "email_message_id", null: false
+    t.text "from_labels", default: "[]", null: false
+    t.text "to_labels", default: "[]", null: false
+    t.string "source", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["email_account_id"], name: "index_corrections_on_email_account_id"
+    t.index ["email_message_id", "created_at"], name: "index_corrections_on_email_message_id_and_created_at"
+    t.index ["email_message_id"], name: "index_corrections_on_email_message_id"
   end
 
   create_table "digest_deliveries", force: :cascade do |t|
@@ -199,6 +212,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_235814) do
   add_foreign_key "analyze_chats", "email_accounts"
   add_foreign_key "analyze_messages", "analyze_chats"
   add_foreign_key "category_label_mappings", "email_accounts"
+  add_foreign_key "corrections", "email_accounts"
+  add_foreign_key "corrections", "email_messages"
   add_foreign_key "digest_deliveries", "email_accounts"
   add_foreign_key "email_messages", "email_accounts"
   add_foreign_key "gmail_backfills", "email_accounts"
