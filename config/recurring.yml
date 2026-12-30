@@ -12,11 +12,11 @@
 development: &default_recurring
   periodic_email_sync:
     class: BatchSyncAndTriageJob
-    schedule: every 15 minutes
+    schedule: every 60 seconds
 
   classify_backfill:
     class: ClassifyBackfillJob
-    schedule: every 5 minutes
+    schedule: every 60 seconds
 
   daily_email_digest:
     class: GenerateDigestsJob

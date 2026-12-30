@@ -1,6 +1,6 @@
 # Carnelian web experience — product spec
 
-**Status:** Draft for Brian. Docs only; no application change ships with this file.
+**Status:** Product spec. This slice implements the 60 s History poll and matching classify backfill.
 **Date:** 2026-12-29. **Audience:** Brian (product) and agents implementing later bets.
 
 Carnelian is the self-hosted app Brian uses to read and organize Gmail. This
@@ -239,7 +239,10 @@ Carnelian mirrors Gmail. It does not own mailbox state.
 
 - Incremental sync uses the Gmail History API. Each account stores `historyId`.
   Carnelian polls `history.list` every 60 s per account. If that `historyId`
-  is expired, it falls back to a full resync.
+  is expired, it falls back to a full resync. Solid Queue runs that History
+  poll every 60 seconds. Classify backfill uses the same 60-second cadence,
+  also runs after each account sync, and drains remaining pending rows so
+  classify work keeps up when the local model returns.
 - Pub/Sub is deferred because 60 s polling is enough. A later optional bet may
   add `users.watch` plus a Google Cloud Pub/Sub **PULL** subscription. PULL
   needs no public inbound endpoint and stays on the free tier only.

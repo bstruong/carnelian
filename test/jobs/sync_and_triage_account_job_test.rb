@@ -56,6 +56,12 @@ class SyncAndTriageAccountJobTest < ActiveJob::TestCase
     assert_equal 1, Carnelian::Monitoring::UptimeKumaHeartbeat.sent_pings.size
   end
 
+  test "account sync enqueues classify backfill after History sync" do
+    assert_enqueued_with(job: ClassifyBackfillJob) do
+      SyncAndTriageAccountJob.perform_now(@account.id, limit: 10)
+    end
+  end
+
   test "records transport failures after retries and alerts once per streak" do
     Carnelian::Gmail::Factory.mock_client_instance = TimeoutClient.new(@account)
 

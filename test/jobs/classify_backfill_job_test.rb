@@ -31,4 +31,22 @@ class ClassifyBackfillJobTest < ActiveJob::TestCase
   ensure
     Carnelian::Eval::Classifier.define_singleton_method(:model_available?, original)
   end
+
+  test "backfill enqueues a follow-up while pending classify rows remain" do
+    extra = @account.email_messages.find_by!(remote_id: "msg-newsletter-promo-005")
+    extra_record = Carnelian::TriageService.new(extra).triage!
+    extra_record.update!(classify_pending: true, classified_at: nil, model_id: "deterministic", confidence_band: nil)
+
+    assert_enqueued_with(job: ClassifyBackfillJob) do
+      ClassifyBackfillJob.perform_now(limit: 1)
+    end
+
+    pending = TriageRecord.classify_pending.where(id: [ @record.id, extra_record.id ])
+    assert_equal 1, pending.count
+  end
+
+  test "default backfill batch covers one History poll of two accounts" do
+    assert_equal 50, ClassifyBackfillJob::DEFAULT_LIMIT
+    assert_operator ClassifyBackfillJob::DEFAULT_LIMIT, :>=, 25 * 2
+  end
 end
