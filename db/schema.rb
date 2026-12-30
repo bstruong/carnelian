@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_28_214328) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_235814) do
   create_table "analyze_chats", force: :cascade do |t|
     t.integer "email_account_id", null: false
     t.string "thread_id", null: false
@@ -181,7 +181,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_214328) do
     t.datetime "resolved_at"
     t.datetime "snoozed_until"
     t.string "classification_version", default: "v2", null: false
+    t.string "confidence_band"
+    t.text "classifier_labels"
+    t.datetime "classified_at"
+    t.boolean "classify_pending", default: false, null: false
     t.index ["category"], name: "index_triage_records_on_category"
+    t.index ["classify_pending"], name: "index_triage_records_on_classify_pending"
+    t.index ["confidence_band"], name: "index_triage_records_on_confidence_band"
     t.index ["email_account_id"], name: "index_triage_records_on_email_account_id"
     t.index ["email_message_id"], name: "index_triage_records_on_email_message_id", unique: true
     t.index ["queue_state", "destination", "action_required"], name: "index_triage_records_on_queue_and_destination"
