@@ -39,3 +39,7 @@
 # Local export artifacts (may contain personal/third-party PII)
 /swe_recruiters*.csv
 /tmp/carnelian-artifacts/
+
+# On-host eval golden set and reports (never commit mailbox content)
+/eval/
+/storage/eval/
