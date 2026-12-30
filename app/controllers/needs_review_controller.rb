@@ -7,4 +7,29 @@ class NeedsReviewController < ApplicationController
     scope = @current_account ? @current_account.triage_records : TriageRecord.where(email_account: @accounts)
     @records = scope.needs_review.includes(:email_message, :email_account)
   end
+
+  def confirm
+    record = review_record
+    result = Carnelian::ExistingLabelApply.new(record.email_account).apply!(
+      record.email_message, labels: record.classifier_labels_data, previously_applied: record.applied_labels_data
+    )
+    record.update!(
+      applied_labels_data: result[:add_labels],
+      confidence_band: TriageRecord::BAND_HIGH,
+      status: TriageRecord::STATUS_APPROVED,
+      reviewed_at: Time.current
+    )
+    redirect_to needs_review_path
+  end
+
+  def leave_unlabeled
+    review_record.update!(confidence_band: nil, reviewed_at: Time.current)
+    redirect_to needs_review_path
+  end
+
+  private
+
+  def review_record
+    TriageRecord.needs_review.find(params[:id])
+  end
 end
