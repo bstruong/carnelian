@@ -41,6 +41,58 @@ class SafeRetriageServiceTest < ActiveSupport::TestCase
     assert_equal 3, Carnelian::SafeRetriageService.new(@account, limit: 10, inbox_only: false).dry_run!.scanned
   end
 
+  test "apply moves previously applied labels instead of stacking and leaves INBOX in place" do
+    @message.update!(remote_labels_data: [ "INBOX", "UNREAD", "Label_8" ])
+    @account.client.add_fixture(remote_id: @message.remote_id, thread_id: "t-retriage-1", sender: @message.sender,
+      subject: @message.subject, snippet: @message.snippet, body_plain: "", received_at: Time.current,
+      raw_headers: {}, remote_labels: [ "INBOX", "UNREAD", "Label_8" ])
+    @record.update!(applied_labels_data: [ "Label_8" ], urgency: "P1")
+    Carnelian::Notifications::NtfyService.sent_notifications = []
+    seen_before = @account.sender_stats.count
+
+    summary = Carnelian::SafeRetriageService.new(@account).apply!
+
+    @record.reload
+    log = @account.client.applied_labels_log.last
+    assert_equal [ 1, 0 ], [ summary.applied, summary.review ]
+    assert_equal [ "Label_32" ], @record.applied_labels_data
+    assert_equal TriageRecord::BAND_HIGH, @record.confidence_band
+    assert_includes log[:remove_labels], "Label_8"
+    assert_includes log[:add_labels], "Label_32"
+    assert_includes @message.reload.remote_labels_data, "INBOX"
+    assert_not_includes @message.remote_labels_data, "Label_8"
+    assert_equal seen_before, @account.sender_stats.count
+    assert_empty Carnelian::Notifications::NtfyService.sent_notifications
+    assert_equal "open", @record.queue_state
+  end
+
+  test "apply sends low-confidence mail to Needs review without stripping labels or provenance" do
+    low = inbox_message("retriage-low", "Quick question", "Are you free Thursday?")
+    record = seed_v10!(low)
+    summary = Carnelian::SafeRetriageService.new(@account).apply!
+
+    record.reload
+    assert_equal 1, summary.review
+    assert_equal TriageRecord::BAND_REVIEW, record.confidence_band
+    assert_equal [ "Label_32" ], record.applied_labels_data
+    assert_includes TriageRecord.needs_review, record
+    assert_includes low.reload.remote_labels_data, "INBOX"
+    assert_empty @account.client.applied_labels_log.select { |row| row[:remote_id] == low.remote_id }
+  end
+
+  test "apply keeps a Gmail write failure retryable and does not fall back" do
+    original = @account.client.method(:apply_label_ids)
+    @account.client.define_singleton_method(:apply_label_ids) { |**_| raise "gmail write failed" }
+    summary = Carnelian::SafeRetriageService.new(@account).apply!
+
+    assert_equal 1, summary.errors
+    assert_equal 0, summary.applied
+    assert_equal [ "Label_32" ], @record.reload.applied_labels_data
+    assert_equal "gemma4-12b", @record.model_id
+  ensure
+    @account.client.define_singleton_method(:apply_label_ids, original)
+  end
+
   test "dry-run records a retryable error when classify falls back instead of storing ranker output" do
     original = Carnelian::Eval::Classifier.method(:predict)
     Carnelian::Eval::Classifier.define_singleton_method(:predict) do |_msg|

@@ -11,22 +11,31 @@ module Carnelian
     end
 
     def dry_run!
+      run!(apply: false)
+    end
+
+    def apply!
+      run!(apply: true)
+    end
+
+    private
+
+    def run!(apply:)
       raise "local classifier unavailable" unless Eval::Classifier.model_available?
 
       summary = Summary.new(scanned: 0, predicted: 0, skipped: skipped_count, errors: 0, applied: 0, review: 0)
       candidate_messages.each do |message|
         summary.scanned += 1
-        process_one!(message, summary)
+        process_one!(message, summary, apply: apply)
       end
       summary
     end
 
-    private
-
-    def process_one!(message, summary)
+    def process_one!(message, summary, apply:)
       prediction = predict_strict!(message)
       store_prediction!(message.triage_record, prediction)
       summary.predicted += 1
+      apply_prediction!(message, prediction, summary) if apply
     rescue StandardError => e
       Rails.logger.warn("[Carnelian::SafeRetriageService] retryable #{e.class}")
       summary.errors += 1
@@ -42,6 +51,22 @@ module Carnelian
     def store_prediction!(record, prediction)
       record.update!(classifier_labels_data: prediction.labels, confidence: prediction.confidence,
         model_id: prediction.model_id, classified_at: Time.current)
+    end
+
+    def apply_prediction!(message, prediction, summary)
+      record = message.triage_record
+      band = ConfidenceThreshold.band(prediction.confidence, @account)
+      if band != TriageRecord::BAND_HIGH || prediction.labels.empty?
+        record.update!(confidence_band: TriageRecord::BAND_REVIEW)
+        summary.review += 1
+        return
+      end
+
+      result = ExistingLabelApply.new(@account).move!(
+        message, labels: prediction.labels, previously_applied: record.applied_labels_data
+      )
+      record.update!(applied_labels_data: result[:add_labels], confidence_band: TriageRecord::BAND_HIGH)
+      summary.applied += 1
     end
 
     def candidate_messages
