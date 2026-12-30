@@ -38,4 +38,25 @@ class AccuracyReviewTest < ApplicationSystemTestCase
     assert_text "Saved Receipts instead of Digests."
     assert_equal "review_override", Correction.find_by!(email_message: @message).source
   end
+
+  def test_long_label_controls_stay_inside_the_card
+    @sample.update!(predicted_labels_data: [ "Applications" ], stratum: "Applications")
+    visit accuracy_path
+    assert_button "Correct ✓ (Applications)"
+    assert_no_selector ".label-pill"
+    [ 1400, 900, 800 ].each do |width|
+      page.driver.browser.manage.window.resize_to(width, 1000)
+      inside = page.evaluate_script(<<~JS)
+        (() => {
+          const card = document.querySelector("article.accuracy-card")
+          const box = card.getBoundingClientRect()
+          return [...card.querySelectorAll("select, input[type=submit]")].every((el) => {
+            const rect = el.getBoundingClientRect()
+            return rect.left >= box.left - 1 && rect.right <= box.right + 1
+          })
+        })()
+      JS
+      assert inside, "picker and save button overflowed the card at #{width}px"
+    end
+  end
 end

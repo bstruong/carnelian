@@ -24,7 +24,8 @@ class AccuracyReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select ".command-title", text: "Accuracy review"
     assert_select "h2", text: "SYNTHETIC digest"
-    assert_select ".label-pill", text: /Digests/
+    assert_select ".accuracy-answer", text: /Predicted:\s*Digests/
+    assert_select ".label-pill", count: 0
     assert_select "[aria-label='Hand-off progress']", text: /200 reviewed/
   end
 

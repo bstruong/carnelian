@@ -32,21 +32,16 @@
       <% predicted = sample.predicted_labels_data %>
       <% predicted_text = predicted.join(", ").presence || "(none)" %>
       <% predicted_label = predicted.size == 1 ? predicted.first : "" %>
-      <article class="process-card" id="<%= dom_id(sample) %>" data-accuracy-review-target="card" tabindex="0">
+      <article class="process-card accuracy-card" id="<%= dom_id(sample) %>" data-accuracy-review-target="card" tabindex="0">
         <div>
           <p><strong><%= sender_name(message.sender) %></strong> · <%= sample.email_account.name %></p>
           <h2><%= link_to message.subject, email_message_path(message) %></h2>
           <p><%= plain_preview(message.snippet) %></p>
         </div>
-        <div>
-          <div class="record-labels">
-            <% (predicted.presence || [ "(none)" ]).each do |lbl| %>
-              <span class="label-pill label-pill-sm">predicted: <%= lbl %></span>
-            <% end %>
-          </div>
+        <div class="accuracy-answer">
           <p>Predicted: <strong><%= predicted_text %></strong></p>
           <p data-accuracy-review-target="chosen">Your answer: <strong><%= predicted_text %></strong></p>
-          <%= form_with url: confirm_accuracy_path(sample, account_id: params[:account_id]), method: :post, class: "action-form" do %>
+          <%= form_with url: confirm_accuracy_path(sample, account_id: params[:account_id]), method: :post, class: "action-form accuracy-answer-form" do %>
             <%= select_tag :label, options_from_collection_for_select(sample.email_account.gmail_labels.sort_by(&:name), :name, :name, predicted_label.presence), include_blank: predicted_label.present? ? false : "Keep prediction: #{predicted_text}", id: "accuracy_label_#{sample.id}", data: { accuracy_review_target: "label", action: "change->accuracy-review#sync", predicted: predicted_text, predicted_label: predicted_label } %>
             <%= submit_tag "Correct ✓ (#{predicted_text})", class: "btn btn-primary btn-sm", data: { accuracy_review_target: "confirm" } %>
           <% end %>

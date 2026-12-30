@@ -1606,6 +1606,32 @@ form.button_to, .sync-form, .action-form { display: inline-flex; margin: 0; }
   background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
+.accuracy-card { grid-template-columns: minmax(0, 1fr) minmax(0, 22rem); }
+.accuracy-card > * { min-width: 0; }
+.accuracy-answer { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.accuracy-answer p { overflow-wrap: anywhere; }
+.accuracy-answer-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+}
+.accuracy-answer-form select,
+.accuracy-answer-form .btn {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.accuracy-answer-form .btn {
+  height: auto;
+  min-height: 36px;
+  padding: 8px 12px;
+  white-space: normal;
+  line-height: 1.25;
+}
 .process-sender { display: flex; align-items: center; gap: 10px; }
 .process-sender div { display: flex; flex-direction: column; min-width: 0; }
 .process-sender span { color: var(--text-3); font-size: 12px; }
