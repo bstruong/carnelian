@@ -48,14 +48,20 @@ class EmailHtmlTest < ActiveSupport::TestCase
     assert_includes html, 'rel="noopener noreferrer"'
   end
 
-  def test_blocks_remote_images_unless_show_images_is_set
-    raw = %(<p><img src="https://tracker.example/pixel.gif" alt="logo"></p>)
+  def test_rewrites_remote_images_and_srcset_through_the_signed_proxy
+    raw = %(<p><img src="https://cdn.example/logo.png" srcset="https://cdn.example/logo.png 1x" alt="logo"></p>)
+    html = Carnelian::EmailHtml.sanitize(raw)
 
-    blocked = Carnelian::EmailHtml.sanitize(raw)
-    shown = Carnelian::EmailHtml.sanitize(raw, show_images: true)
+    assert_includes html, "/email_images/proxy?token="
+    assert_includes html, "logo"
+    assert_not_includes html, "https://cdn.example/logo.png"
+  end
 
-    assert_no_match(/tracker\.example/, blocked)
-    assert_includes blocked, "logo"
-    assert_includes shown, "https://tracker.example/pixel.gif"
+  def test_drops_tracking_pixels_with_one_pixel_dimensions
+    html = Carnelian::EmailHtml.sanitize(%(<p>Hi<img src="https://tracker.example/pixel.gif" width="1" height="1"></p>))
+
+    assert_includes html, "Hi"
+    assert_not_includes html, "<img"
+    assert_not_includes html, "/email_images/proxy"
   end
 end
