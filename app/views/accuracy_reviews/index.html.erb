@@ -33,7 +33,7 @@
       <% predicted_text = predicted.join(", ").presence || "(none)" %>
       <% predicted_label = predicted.size == 1 ? predicted.first : "" %>
       <article class="process-card accuracy-card" id="<%= dom_id(sample) %>" data-accuracy-review-target="card" tabindex="0">
-        <div>
+        <div class="accuracy-mail">
           <p><strong><%= sender_name(message.sender) %></strong> · <%= sample.email_account.name %></p>
           <h2><%= link_to message.subject, email_message_path(message) %></h2>
           <p><%= plain_preview(message.snippet) %></p>
@@ -59,7 +59,7 @@
   <section>
     <h2>Last saved</h2>
     <% @corrections.each do |correction| %>
-      <p class="action-form">
+      <p class="action-form accuracy-saved">
         <%= correction.email_account.name %>: <%= correction.email_message.subject %>
         → <%= correction.to_labels_data.join(", ").presence || "(none)" %>
         (<%= correction.source == "review_override" ? "corrected" : "confirmed" %>)
