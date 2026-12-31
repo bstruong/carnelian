@@ -3,7 +3,6 @@
 require "ssrf_filter"
 
 module Carnelian
-  # HMAC-signed remote image fetch. Outbound requests send no cookies or Referer.
   class EmailImage
     MAX_BYTES = 5 * 1024 * 1024
     TINY_BYTES = 128
@@ -29,7 +28,13 @@ module Carnelian
     def self.fetch(url)
       return unless http_url?(url)
 
-      Rails.cache.fetch(cache_key(url), expires_in: 1.hour) { download(url) }
+      key = cache_key(url)
+      cached = Rails.cache.read(key)
+      return cached if cached
+
+      result = download(url)
+      Rails.cache.write(key, result, expires_in: 1.hour) if result
+      result
     rescue SsrfFilter::Error, URI::InvalidURIError, Timeout::Error, SocketError
       nil
     end
@@ -40,7 +45,7 @@ module Carnelian
 
       type = response["content-type"].to_s.split(";", 2).first.to_s.strip.downcase
       return unless TYPES.include?(type)
-
+      return if response["content-length"].to_i > MAX_BYTES
       body = response.body.to_s
       return if body.bytesize > MAX_BYTES || body.bytesize < TINY_BYTES
 

@@ -33,6 +33,22 @@ class EmailImageTest < ActiveSupport::TestCase
     assert_nil Carnelian::EmailImage.fetch("file:///etc/passwd")
   end
 
+  def test_fetch_does_not_cache_a_failed_download
+    previous = Rails.cache
+    Rails.cache = ActiveSupport::Cache::MemoryStore.new
+    calls = 0
+    png = "\x89PNG".b + ("x" * 200)
+    Carnelian::EmailImage.http = lambda do |_url|
+      calls += 1
+      calls == 1 ? fake_response("image/svg+xml", "<svg></svg>" + ("x" * 200)) : fake_response("image/png", png)
+    end
+
+    assert_nil Carnelian::EmailImage.fetch("https://cdn.example/logo.png")
+    assert_equal png, Carnelian::EmailImage.fetch("https://cdn.example/logo.png").body
+  ensure
+    Rails.cache = previous
+  end
+
   private
 
   def fake_response(type, body)
