@@ -31,10 +31,12 @@ class EmailMessagesControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "iframe.message-html[sandbox]"
-    assert_select "a", text: "Show images"
+    assert_select "a", text: "Show images", count: 0
     assert_match(/Hello/, response.body)
+    assert_match(%r{/email_images/proxy\?token=}, response.body)
+    assert_match(/img-src &#39;self&#39; data:/, response.body)
     assert_no_match(/&lt;script/i, response.body)
-    assert_no_match(/tracker\.example/, response.body)
+    assert_no_match(%r{https://tracker\.example/pixel\.gif}, response.body)
   end
 
   def test_show_plain_text_shortens_long_urls
