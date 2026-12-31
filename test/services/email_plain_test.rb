@@ -8,6 +8,7 @@ class EmailPlainTest < ActiveSupport::TestCase
 
     assert_includes html, "Hello<br>"
     assert_includes html, "&lt;script&gt;"
+    assert_predicate html, :html_safe?
     assert_not_includes html.downcase, "<script"
   end
 

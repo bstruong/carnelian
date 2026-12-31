@@ -8,7 +8,7 @@ module Carnelian
       linked = ApplicationController.helpers.auto_link(escaped, html: { target: "_blank", rel: "noopener noreferrer" }) do |url|
         shorten(url)
       end
-      linked.gsub(/\r\n?/, "\n").gsub("\n", "<br>")
+      linked.gsub(/\r\n?/, "\n").gsub("\n", "<br>").html_safe
     end
 
     def self.shorten(url)
