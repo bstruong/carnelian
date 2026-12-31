@@ -59,4 +59,36 @@ class AccuracyReviewTest < ApplicationSystemTestCase
       assert inside, "picker and save button overflowed the card at #{width}px"
     end
   end
+
+  def test_long_unbroken_subject_stays_in_the_left_column
+    @message.update!(
+      sender: "VeryLongSenderTokenWithoutSpaces_SYNTHETIC@example.com",
+      subject: "SYNTHETIC_Document_shared_VeryLongUnbrokenSubjectToken_WithoutSpaces_0123456789",
+      snippet: "https://example.com/very/long/path/SYNTHETIC_TOKEN_WITHOUT_SPACES_ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    )
+    visit accuracy_path
+    assert_text "SYNTHETIC_Document_shared_VeryLongUnbrokenSubjectToken_WithoutSpaces_0123456789"
+    [ 1400, 900, 800 ].each do |width|
+      page.driver.browser.manage.window.resize_to(width, 1000)
+      inside = page.evaluate_script(<<~JS)
+        (() => {
+          const card = document.querySelector("article.accuracy-card")
+          const mail = card.querySelector(".accuracy-mail")
+          const answer = card.querySelector(".accuracy-answer")
+          const cardBox = card.getBoundingClientRect()
+          const mailBox = mail.getBoundingClientRect()
+          const answerBox = answer.getBoundingClientRect()
+          const stacked = answerBox.top >= mailBox.bottom - 1
+          const nodes = [...mail.querySelectorAll("h2, h2 a, p"), answer, ...answer.querySelectorAll("select, input")]
+          return nodes.every((el) => {
+            const rect = el.getBoundingClientRect()
+            const inCard = rect.left >= cardBox.left - 1 && rect.right <= cardBox.right + 1
+            const clearOfAnswer = stacked || rect.right <= answerBox.left + 1 || el === answer || answer.contains(el)
+            return inCard && clearOfAnswer && el.scrollWidth <= el.clientWidth + 1
+          })
+        })()
+      JS
+      assert inside, "long subject or snippet overlapped the answer column at #{width}px"
+    end
+  end
 end
