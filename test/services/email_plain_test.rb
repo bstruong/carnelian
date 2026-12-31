@@ -8,7 +8,7 @@ class EmailPlainTest < ActiveSupport::TestCase
 
     assert_includes html, "Hello<br>"
     assert_includes html, "&lt;script&gt;"
-    assert_no_match(/<script>/, html)
+    assert_not_includes html.downcase, "<script"
   end
 
   def test_autolinks_urls_and_shortens_long_ones_to_the_host
