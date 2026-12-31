@@ -79,3 +79,5 @@ gem "mission_control-jobs", "~> 1.3"
 
 # Transitive CVE floor (bundler-audit); keep until parents bump.
 gem "addressable", ">= 2.10.0"
+
+gem "rails_autolink", "~> 1.1"
