@@ -81,3 +81,5 @@ gem "mission_control-jobs", "~> 1.3"
 gem "addressable", ">= 2.10.0"
 
 gem "rails_autolink", "~> 1.1"
+
+gem "ssrf_filter", "~> 1.6"
