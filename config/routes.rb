@@ -70,4 +70,5 @@ Rails.application.routes.draw do
   end
 
   resources :email_messages, only: [ :show ]
+  get "email_images/proxy", to: "email_images#show", as: :email_image_proxy
 end
