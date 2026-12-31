@@ -29,6 +29,10 @@ module Carnelian
         @messages.find { |m| m[:remote_id] == remote_id }
       end
 
+      def fetch_message(remote_id)
+        fetch_full_message(remote_id)
+      end
+
       def fetch_history(start_history_id:, limit: 500)
         {
           messages: @messages.first(limit),
