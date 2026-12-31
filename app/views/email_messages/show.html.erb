@@ -29,7 +29,14 @@
     <% end %>
 
     <div class="message-body">
-      <%= simple_format(plain_preview(@message.body_plain.presence || @message.snippet)) %>
+      <% if @message.body_html.present? %>
+        <% unless @show_images %>
+          <p><%= link_to "Show images", email_message_path(@message, show_images: 1), class: "btn btn-ghost btn-sm" %></p>
+        <% end %>
+        <iframe class="message-html" title="Message body" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" data-controller="email-frame" srcdoc="<%= email_html_document(@message.body_html, show_images: @show_images) %>"></iframe>
+      <% else %>
+        <div class="message-plain"><%= Carnelian::EmailPlain.render(@message.body_plain.presence || @message.snippet) %></div>
+      <% end %>
     </div>
 
     <% if @record %>

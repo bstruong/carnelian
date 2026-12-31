@@ -1712,6 +1712,9 @@ form.button_to, .sync-form, .action-form { display: inline-flex; margin: 0; }
 .message-insight p { color: var(--text-2); }
 .message-body { padding: 28px; font-family: ui-serif, Georgia, serif; font-size: 16px; line-height: 1.7; }
 .message-body p + p { margin-top: 1em; }
+.message-html { display: block; width: 100%; min-height: 120px; border: 0; background: #fff; }
+.message-plain { overflow-wrap: anywhere; word-break: break-word; }
+.message-plain a { word-break: break-all; }
 .message-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 28px; border-top: 1px solid var(--border); }
 
 /* ---------- Toasts ---------- */

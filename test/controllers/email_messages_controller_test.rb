@@ -23,4 +23,27 @@ class EmailMessagesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "<p>Hydrated body</p>", @message.reload.body_html
     assert_empty @account.client.applied_labels_log
   end
+
+  def test_show_renders_sanitized_html_in_a_sandboxed_iframe
+    @message.update!(body_html: %(<p>Hello</p><script>alert(1)</script><img src="https://tracker.example/pixel.gif">))
+
+    get email_message_path(@message)
+
+    assert_response :success
+    assert_select "iframe.message-html[sandbox]"
+    assert_select "a", text: "Show images"
+    assert_match(/Hello/, response.body)
+    assert_no_match(/&lt;script/i, response.body)
+    assert_no_match(/tracker\.example/, response.body)
+  end
+
+  def test_show_plain_text_shortens_long_urls
+    @message.update!(body_html: nil, body_plain: "View https://www.example.com/comm/redirect/?token=abcdefghijklmnopqrstuvwxyz012345")
+
+    get email_message_path(@message)
+
+    assert_response :success
+    assert_select ".message-plain a", text: "www.example.com"
+    assert_select "iframe.message-html", count: 0
+  end
 end

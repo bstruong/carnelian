@@ -6,6 +6,17 @@ module ApplicationHelper
     CGI.unescapeHTML(text.to_s)
   end
 
+  def email_html_document(html, show_images: false)
+    body = Carnelian::EmailHtml.sanitize(html, show_images: show_images)
+    img = show_images ? "data: https: http:" : "data:"
+    <<~HTML
+      <!DOCTYPE html><html><head><meta charset="utf-8">
+      <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src #{img}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+      <style>html,body{margin:0;background:#fff;color:#111;font:16px/1.5 sans-serif;}img{max-width:100%;height:auto;}a{color:#0b57d0;}</style>
+      </head><body>#{body}</body></html>
+    HTML
+  end
+
   # Inline Lucide-style icon set (stroke icons, 24x24 viewBox). Kept inline so the
   # PWA works fully offline with no icon-font or CDN dependency.
   ICONS = {
